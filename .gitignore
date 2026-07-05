@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+build/
+.env*.local
+
+# Environment & Local Files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pdf
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.rar
+.DS_Store
+Thumbs.db

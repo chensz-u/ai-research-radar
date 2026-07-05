@@ -1,0 +1,145 @@
+# Frontend-Backend Data Contract
+
+This document defines the exact data structures and TypeScript types shared between the Next.js frontend and the FastAPI backend. Any API response from the backend or mock data used by the frontend must strictly adhere to these interfaces.
+
+## TypeScript Interfaces
+
+The following TypeScript definitions are declared in [types.ts](../frontend/lib/types.ts).
+
+```typescript
+export type ItemType = "paper" | "project" | "model" | "article";
+
+export interface SourceSummary {
+  id: string;
+  name: string;
+  type: string;
+  url: string | null;
+}
+
+export interface AiInsight {
+  one_line_summary: string;
+  key_points: string[];
+  tags: string[];
+  impact_score: number | null;
+  maturity_score: number | null;
+  risk_notes: string[];
+  target_audience: string[];
+  llm_provider: string;
+  llm_model: string;
+  generated_at: string;
+}
+
+export interface ItemSummary {
+  id: string;
+  item_type: ItemType;
+  title: string;
+  url: string;
+  external_id: string | null;
+  published_at: string | null;
+  raw_summary: string;
+  language: string;
+  source: SourceSummary;
+  insight: AiInsight | null;
+}
+
+export interface DashboardSummary {
+  paper_count_today: number;
+  project_count_today: number;
+  model_count_today: number;
+  total_items: number;
+  top_tags: { tag: string; count: number }[];
+  hot_projects: {
+    id: string;
+    title: string;
+    url: string;
+    stars: number;
+    star_delta_7d: number;
+    language: string | null;
+  }[];
+  latest_report_id: string | null;
+}
+
+export interface ReportSummary {
+  id: string;
+  report_type: "daily" | "weekly" | "topic";
+  title: string;
+  period_start: string;
+  period_end: string;
+  markdown_content: string;
+  item_ids: string[];
+  created_at: string;
+}
+```
+
+## JSON Examples
+
+### 1. Item Detail (e.g., Paper with AI Insight)
+```json
+{
+  "id": "item_001",
+  "item_type": "paper",
+  "title": "Vision Language Models Are Blind",
+  "url": "https://arxiv.org/abs/2407.06581",
+  "external_id": "2407.06581",
+  "published_at": "2024-07-08T00:00:00Z",
+  "raw_summary": "Original abstract or README excerpt.",
+  "language": "en",
+  "source": {
+    "id": "source_arxiv",
+    "name": "arXiv",
+    "type": "paper_api",
+    "url": "https://arxiv.org"
+  },
+  "insight": {
+    "one_line_summary": "Short source-backed summary.",
+    "key_points": ["Point 1", "Point 2", "Point 3"],
+    "tags": ["VLM", "Benchmark"],
+    "impact_score": 82,
+    "maturity_score": 70,
+    "risk_notes": ["Evaluation scope is narrow."],
+    "target_audience": ["VLM researchers", "Benchmark builders"],
+    "llm_provider": "mock",
+    "llm_model": "mock-llm",
+    "generated_at": "2026-07-04T12:00:00Z"
+  }
+}
+```
+
+### 2. Dashboard Summary
+```json
+{
+  "paper_count_today": 12,
+  "project_count_today": 8,
+  "model_count_today": 3,
+  "total_items": 233,
+  "top_tags": [
+    {"tag": "VLM", "count": 28},
+    {"tag": "Agent", "count": 24}
+  ],
+  "hot_projects": [
+    {
+      "id": "item_project_001",
+      "title": "example/agent-framework",
+      "url": "https://github.com/example/agent-framework",
+      "stars": 1234,
+      "star_delta_7d": 220,
+      "language": "TypeScript"
+    }
+  ],
+  "latest_report_id": "report_2026_07_04"
+}
+```
+
+### 3. Report Summary
+```json
+{
+  "id": "report_2026_07_04",
+  "report_type": "daily",
+  "title": "AI Research Daily - 2026-07-04",
+  "period_start": "2026-07-04",
+  "period_end": "2026-07-04",
+  "markdown_content": "# AI Research Daily\n\n...",
+  "item_ids": ["item_001", "item_002"],
+  "created_at": "2026-07-04T12:00:00Z"
+}
+```

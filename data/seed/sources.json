@@ -1,0 +1,6 @@
+[
+  {"id":"source_arxiv","name":"arXiv","type":"paper_api","url":"https://arxiv.org","enabled":true},
+  {"id":"source_github","name":"GitHub","type":"project_api","url":"https://github.com","enabled":true},
+  {"id":"source_huggingface","name":"Hugging Face","type":"model_api","url":"https://huggingface.co","enabled":true}
+]
+
