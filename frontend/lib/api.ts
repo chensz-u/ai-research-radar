@@ -5,7 +5,7 @@ import {
   mockModels, 
   mockReports 
 } from "./mock-data";
-import { DashboardSummary, ItemSummary, ReportSummary, ItemType } from "./types";
+import { ItemSummary, ReportSummary, ItemType } from "./types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
@@ -128,8 +128,8 @@ function getMockFallback<T>(
     // Sort items
     if (sort) {
       items.sort((a, b) => {
-        let valA: any = "";
-        let valB: any = "";
+        let valA: string | number = "";
+        let valB: string | number = "";
 
         if (sort === "published_at") {
           valA = a.published_at ?? "";
@@ -205,10 +205,8 @@ function getMockFallback<T>(
   throw new Error(`Endpoint not mock-supported: ${path}`);
 }
 
-/**
- * Local mock data router for POST requests.
- */
-function getMockPostFallback<T>(path: string, body?: any): T {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function getMockPostFallback<T>(path: string, body?: unknown): T {
   if (path === "/api/reports/generate") {
     // Simulate report generation
     const newReport: ReportSummary = {

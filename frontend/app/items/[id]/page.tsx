@@ -4,7 +4,6 @@ import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { apiGet } from "@/lib/api";
 import { ItemSummary } from "@/lib/types";
-import ScoreBadge from "@/components/items/ScoreBadge";
 import TagList from "@/components/items/TagList";
 import { 
   ArrowLeft, 
@@ -14,7 +13,8 @@ import {
   AlertTriangle, 
   Target, 
   FileText,
-  Clock
+  Clock,
+  Sparkles
 } from "lucide-react";
 
 interface ItemDetailProps {
@@ -34,7 +34,7 @@ export default function ItemDetail({ params }: ItemDetailProps) {
         setError(null);
         const data = await apiGet<ItemSummary>(`/api/items/${id}`);
         setItem(data);
-      } catch (err: any) {
+      } catch (err) {
         console.error("Failed to load item detail:", err);
         setError("Could not load item details. Showing offline cache.");
       } finally {
@@ -87,6 +87,14 @@ export default function ItemDetail({ params }: ItemDetailProps) {
           <ArrowLeft className="h-4 w-4" /> Back to list
         </Link>
       </div>
+
+      {/* Offline cache warning */}
+      {error && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 flex items-center gap-2">
+          <Sparkles className="h-4 w-4" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {/* Header Info */}
       <div className="rounded-2xl border border-[#EAE3DB] bg-white p-6 sm:p-8 relative overflow-hidden">

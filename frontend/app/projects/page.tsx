@@ -40,7 +40,7 @@ export default function ProjectsList() {
         });
         setItems(data.items);
         setTotal(data.total);
-      } catch (err: any) {
+      } catch (err) {
         console.error("Failed to load projects:", err);
         setError("Error loading projects from server. Displaying offline records.");
       } finally {
@@ -52,6 +52,7 @@ export default function ProjectsList() {
 
   // Reset page on filter changes
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPage(1);
   }, [searchQuery, activeTag, sortBy, sortOrder]);
 

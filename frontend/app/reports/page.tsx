@@ -112,7 +112,7 @@ export default function ReportsPage() {
         if (data.length > 0) {
           setSelectedReport(data[0]); // Default to latest report
         }
-      } catch (err: any) {
+      } catch (err) {
         console.error("Failed to load reports:", err);
         setError("Error loading reports from server. Displaying offline entries.");
       } finally {
@@ -137,7 +137,7 @@ export default function ReportsPage() {
     try {
       setGenerating(true);
       setError(null);
-      const newReport = await apiPost<ReportSummary, {}>("/api/reports/generate", {});
+      const newReport = await apiPost<ReportSummary, Record<string, never>>("/api/reports/generate", {});
       setReports((prev) => [newReport, ...prev]);
       setSelectedReport(newReport);
       alert("Successfully generated new report!");
@@ -189,7 +189,7 @@ export default function ReportsPage() {
           ) : (
             <>
               <PlusCircle className="h-4 w-4" />
-              Generate Today's Report
+              Generate Today&apos;s Report
             </>
           )}
         </button>

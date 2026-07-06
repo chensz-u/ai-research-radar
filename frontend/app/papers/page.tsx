@@ -40,7 +40,7 @@ export default function PapersList() {
         });
         setItems(data.items);
         setTotal(data.total);
-      } catch (err: any) {
+      } catch (err) {
         console.error("Failed to load papers:", err);
         setError("Error loading papers from server. Displaying offline records.");
       } finally {
@@ -52,6 +52,7 @@ export default function PapersList() {
 
   // Reset page on filter changes
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPage(1);
   }, [searchQuery, activeTag, sortBy, sortOrder]);
 

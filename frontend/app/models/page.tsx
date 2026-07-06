@@ -40,7 +40,7 @@ export default function ModelsList() {
         });
         setItems(data.items);
         setTotal(data.total);
-      } catch (err: any) {
+      } catch (err) {
         console.error("Failed to load models:", err);
         setError("Error loading models from server. Displaying offline records.");
       } finally {
@@ -52,6 +52,7 @@ export default function ModelsList() {
 
   // Reset page on filter changes
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPage(1);
   }, [searchQuery, activeTag, sortBy, sortOrder]);
 

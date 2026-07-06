@@ -27,7 +27,7 @@ export default function Dashboard() {
         setLoading(true);
         const summary = await apiGet<DashboardSummary>("/api/dashboard/summary");
         setData(summary);
-      } catch (err: any) {
+      } catch (err) {
         console.error("Failed to load dashboard summary:", err);
         setError("Unable to load overview summary. Displaying offline data.");
       } finally {
