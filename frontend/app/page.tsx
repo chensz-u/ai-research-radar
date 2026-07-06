@@ -39,17 +39,17 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="space-y-8 animate-pulse">
+      <div className="space-y-12 animate-pulse">
         {/* Metric Cards Skeleton */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-32 rounded-2xl border border-slate-800 bg-slate-900/30" />
+            <div key={i} className="h-36 rounded-2xl border border-[#EAE3DB] bg-white" />
           ))}
         </div>
         {/* Two Column Layout Skeleton */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-7 h-96 rounded-2xl border border-slate-800 bg-slate-900/30" />
-          <div className="lg:col-span-5 h-96 rounded-2xl border border-slate-800 bg-slate-900/30" />
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
+          <div className="lg:col-span-7 h-96 rounded-2xl border border-[#EAE3DB] bg-white" />
+          <div className="lg:col-span-5 h-96 rounded-2xl border border-[#EAE3DB] bg-white" />
         </div>
       </div>
     );
@@ -71,7 +71,7 @@ export default function Dashboard() {
       name: "Papers Ingested Today",
       value: summary.paper_count_today,
       href: "/papers",
-      color: "from-blue-500/20 to-cyan-500/20 border-blue-500/30 text-blue-400",
+      color: "from-amber-500/10 to-orange-500/10 border-amber-200 text-amber-700",
       icon: BookOpen,
       desc: "New preprints and research papers"
     },
@@ -79,7 +79,7 @@ export default function Dashboard() {
       name: "GitHub Repos Tracked",
       value: summary.project_count_today,
       href: "/projects",
-      color: "from-indigo-500/20 to-violet-500/20 border-indigo-500/30 text-indigo-400",
+      color: "from-orange-500/10 to-red-500/10 border-orange-200 text-orange-700",
       icon: Github,
       desc: "Trending repositories & libraries"
     },
@@ -87,7 +87,7 @@ export default function Dashboard() {
       name: "Models Published Today",
       value: summary.model_count_today,
       href: "/models",
-      color: "from-pink-500/20 to-rose-500/20 border-pink-500/30 text-rose-400",
+      color: "from-yellow-500/10 to-amber-500/10 border-yellow-200 text-yellow-800",
       icon: Cpu,
       desc: "VLM, LLM, and reasoning checkpoints"
     },
@@ -95,83 +95,81 @@ export default function Dashboard() {
       name: "Total Cataloged Assets",
       value: summary.total_items,
       href: "/papers",
-      color: "from-emerald-500/20 to-teal-500/20 border-emerald-500/30 text-emerald-400",
+      color: "from-stone-500/10 to-orange-500/10 border-stone-200 text-stone-700",
       icon: Database,
       desc: "All source-verified items tracked"
     }
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-12">
       {/* Alert if displaying offline mode */}
       {error && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-400 flex items-center justify-between">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-700 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4.5 w-4.5 animate-spin" />
+            <Sparkles className="h-4.5 w-4.5" />
             <span>{error}</span>
           </div>
         </div>
       )}
 
       {/* Grid of Metric Cards */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:gap-8 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map((metric) => (
           <Link
             key={metric.name}
             href={metric.href}
-            className="group relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/40 p-6 shadow-xl backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:border-slate-700/80 hover:bg-slate-900/60"
+            className="group relative overflow-hidden rounded-xl border border-[#EAE3DB] bg-white p-7 transition-all duration-200 hover:border-[#DFD8D0] hover:shadow-sm"
           >
-            <div className="absolute inset-0 bg-gradient-to-br opacity-0 transition-opacity duration-500 group-hover:opacity-100 -z-10 blur-xl filter" style={{ background: `radial-gradient(circle, rgba(99, 102, 241, 0.05) 0%, transparent 70%)` }} />
-            
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">{metric.name}</span>
+              <span className="text-[11px] font-semibold text-[#8C8375] uppercase tracking-widest">{metric.name}</span>
               <div className={`flex h-10 w-10 items-center justify-center rounded-xl border bg-gradient-to-tr ${metric.color}`}>
                 <metric.icon className="h-5 w-5" />
               </div>
             </div>
-            <div className="mt-4 flex items-baseline justify-between">
-              <span className="text-3xl font-extrabold text-white tracking-tight">{metric.value}</span>
-              <span className="text-xs text-slate-500 group-hover:text-slate-300 flex items-center gap-0.5 transition-colors">
+            <div className="mt-5 flex items-baseline justify-between">
+              <span className="text-3xl font-medium text-[#2C2924] tracking-tight">{metric.value}</span>
+              <span className="text-xs text-[#8C8375] group-hover:text-[#A75D34] flex items-center gap-0.5 transition-colors">
                 View list <ArrowUpRight className="h-3 w-3" />
               </span>
             </div>
-            <p className="mt-2 text-xs text-slate-500 leading-normal">{metric.desc}</p>
+            <p className="mt-3 text-xs text-[#7C7267] font-normal leading-relaxed">{metric.desc}</p>
           </Link>
         ))}
       </div>
 
       {/* Two Column Section */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
         {/* Top Tags - Left */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/30 p-6 shadow-xl backdrop-blur-sm lg:col-span-7">
-          <div className="flex items-center justify-between mb-6">
+        <div className="rounded-xl border border-[#EAE3DB] bg-white p-8 lg:col-span-7">
+          <div className="flex items-center justify-between mb-8">
             <div>
-              <h3 className="text-base font-bold text-white tracking-tight">Active Research Themes</h3>
-              <p className="text-xs text-slate-500 mt-0.5">Most frequent tags across items tracked this week</p>
+              <h3 className="text-lg font-medium text-[#2C2924] tracking-tight">Active Research Themes</h3>
+              <p className="text-xs text-[#7C7267] font-normal mt-1 leading-normal">Most frequent tags across items tracked this week</p>
             </div>
-            <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[10px] font-medium text-slate-300">
+            <span className="rounded-md bg-[#FAF7F2] border border-[#EAE3DB] px-3 py-1.5 text-[10px] font-semibold text-[#6C6359]">
               {summary.top_tags.length} Themes
             </span>
           </div>
 
-          {/* Premium CSS-based Visual Bar Chart */}
-          <div className="space-y-4">
-            {summary.top_tags.map((item, index) => {
+          {/* Minimalist Visual Bar Chart */}
+          <div className="space-y-5">
+            {summary.top_tags.map((item) => {
               const maxCount = summary.top_tags[0]?.count || 1;
               const percentage = (item.count / maxCount) * 100;
               return (
-                <div key={item.tag} className="space-y-1.5 group">
+                <div key={item.tag} className="space-y-2 group">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-300 group-hover:text-indigo-400 transition-colors">
+                    <span className="text-sm font-medium text-[#2C2924] group-hover:text-[#A75D34] transition-colors">
                       {item.tag}
                     </span>
-                    <span className="font-bold text-slate-400 group-hover:text-slate-200">
+                    <span className="text-xs font-normal text-[#8C8375] group-hover:text-[#2C2924]">
                       {item.count} items
                     </span>
                   </div>
-                  <div className="relative h-2 w-full rounded-full bg-slate-950 overflow-hidden">
+                  <div className="relative h-2 w-full rounded-full bg-[#FAF7F2] overflow-hidden">
                     <div 
-                      className="absolute top-0 bottom-0 left-0 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-1000 ease-out shadow-[0_0_12px_rgba(99,102,241,0.4)]"
+                      className="absolute top-0 bottom-0 left-0 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-1000 ease-out"
                       style={{ width: `${percentage}%` }}
                     />
                   </div>
@@ -182,45 +180,45 @@ export default function Dashboard() {
         </div>
 
         {/* Hot GitHub Projects - Right */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/30 p-6 shadow-xl backdrop-blur-sm lg:col-span-5 flex flex-col justify-between">
+        <div className="rounded-xl border border-[#EAE3DB] bg-white p-8 lg:col-span-5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center justify-between mb-8">
               <div>
-                <h3 className="text-base font-bold text-white tracking-tight">GitHub Trending</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Repositories with high star activity</p>
+                <h3 className="text-lg font-medium text-[#2C2924] tracking-tight">GitHub Trending</h3>
+                <p className="text-xs text-[#7C7267] font-normal mt-1 leading-normal">Repositories with high star activity</p>
               </div>
               <Link 
                 href="/projects" 
-                className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-0.5 font-semibold transition-colors"
+                className="text-xs text-[#A75D34] hover:text-[#8F4E29] flex items-center gap-0.5 font-semibold transition-colors"
               >
-                View all <ChevronRight className="h-4.5 w-4.5" />
+                View all <ChevronRight className="h-4 w-4" />
               </Link>
             </div>
 
-            <div className="space-y-4.5">
+            <div className="space-y-4">
               {summary.hot_projects.map((proj) => (
                 <a
                   key={proj.id}
                   href={proj.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between p-3 rounded-xl border border-slate-800/60 bg-slate-950/40 hover:border-slate-700/60 hover:bg-slate-900/40 transition-all duration-200 group"
+                  className="flex items-center justify-between p-4 rounded-xl border border-[#F0EAE1] bg-[#FAF7F2] hover:border-[#DFD8D0] hover:bg-[#F5EFEB] transition-all duration-200 group"
                 >
-                  <div className="space-y-0.5 max-w-[70%]">
-                    <p className="text-xs font-bold text-slate-200 group-hover:text-indigo-400 transition-colors truncate">
+                  <div className="space-y-1.5 max-w-[70%]">
+                    <p className="text-sm font-semibold text-[#2C2924] group-hover:text-[#A75D34] transition-colors truncate">
                       {proj.title}
                     </p>
                     <div className="flex items-center gap-2">
                       {proj.language && (
-                        <span className="text-[10px] text-slate-500 font-semibold">{proj.language}</span>
+                        <span className="text-[11px] text-[#7C7267] font-normal">{proj.language}</span>
                       )}
-                      <span className="text-[10px] text-slate-600 font-bold">•</span>
-                      <span className="text-[10px] text-slate-500">{(proj.stars / 1000).toFixed(1)}k stars</span>
+                      <span className="text-[10px] text-[#DFD8D0] font-bold">•</span>
+                      <span className="text-[11px] text-[#7C7267] font-normal">{(proj.stars / 1000).toFixed(1)}k stars</span>
                     </div>
                   </div>
                   <div className="flex flex-col items-end">
-                    <span className="text-xs font-bold text-emerald-400">+{proj.star_delta_7d}</span>
-                    <span className="text-[9px] text-slate-500 font-medium">past 7 days</span>
+                    <span className="text-xs font-semibold text-[#A75D34]">+{proj.star_delta_7d}</span>
+                    <span className="text-[9px] text-[#8C8375] font-normal">past 7 days</span>
                   </div>
                 </a>
               ))}
@@ -230,18 +228,18 @@ export default function Dashboard() {
       </div>
 
       {/* Latest Report Section */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/30 p-6 shadow-xl backdrop-blur-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="rounded-xl border border-[#EAE3DB] bg-white p-8">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/5 text-indigo-400 shrink-0">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-500/10 bg-amber-500/5 text-[#A75D34] shrink-0">
               <FileText className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white tracking-tight">Latest Periodic Report</h3>
-              <p className="text-xs text-slate-400 mt-1">
+              <h3 className="text-lg font-medium text-[#2C2924] tracking-tight">Latest Periodic Report</h3>
+              <p className="text-sm text-[#7C7267] font-normal leading-relaxed mt-1 max-w-xl">
                 AI Research Daily is generated automatically with structured takeaways and origin citations.
               </p>
-              <div className="flex items-center gap-2 mt-2 text-slate-500 text-[10px]">
+              <div className="flex items-center gap-2 mt-2.5 text-[#8C8375] text-[10px]">
                 <Calendar className="h-3 w-3" />
                 <span>Updated Daily</span>
               </div>
@@ -251,14 +249,14 @@ export default function Dashboard() {
             {summary.latest_report_id ? (
               <Link
                 href={`/reports?id=${summary.latest_report_id}`}
-                className="w-full sm:w-auto text-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20 transition-all duration-200"
+                className="w-full sm:w-auto text-center px-5 py-3 rounded-xl bg-[#A75D34] hover:bg-[#8F4E29] text-xs font-semibold text-white shadow-sm shadow-[#A75D34]/5 transition-all duration-200"
               >
                 Read Latest Report
               </Link>
             ) : (
               <Link
                 href="/reports"
-                className="w-full sm:w-auto text-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20 transition-all duration-200"
+                className="w-full sm:w-auto text-center px-5 py-3 rounded-xl bg-[#A75D34] hover:bg-[#8F4E29] text-xs font-semibold text-white shadow-sm shadow-[#A75D34]/5 transition-all duration-200"
               >
                 Go to Reports
               </Link>

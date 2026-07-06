@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
+import { useEffect, useState } from "react";
 import { apiGet, apiPost } from "@/lib/api";
 import { ReportSummary } from "@/lib/types";
 import { 
@@ -10,42 +10,38 @@ import {
   Sparkles, 
   Calendar, 
   PlusCircle, 
-  FileEdit,
-  ExternalLink,
-  BookOpen
+  FileEdit
 } from "lucide-react";
 
-// Simple custom Markdown parser component that renders report sections beautifully
+// Simple custom Markdown parser component that renders report sections beautifully in warm light theme
 function MarkdownRenderer({ content }: { content: string }) {
   if (!content) return null;
 
   const lines = content.split("\n");
-  let listItems: string[] = [];
-  let inList = false;
 
   return (
-    <div className="space-y-4 text-slate-350 text-sm leading-relaxed">
+    <div className="space-y-4 text-[#6C6359] text-sm leading-relaxed">
       {lines.map((line, i) => {
         const trimmed = line.trim();
 
         // 1. Headers
         if (trimmed.startsWith("# ")) {
           return (
-            <h1 key={i} className="text-xl sm:text-2xl font-black text-white tracking-tight pt-4 pb-2 border-b border-slate-800">
+            <h1 key={i} className="text-xl sm:text-2xl font-semibold text-[#2D2A26] tracking-tight pt-5 pb-2 border-b border-[#EAE3DB]">
               {trimmed.replace("# ", "")}
             </h1>
           );
         }
         if (trimmed.startsWith("## ")) {
           return (
-            <h2 key={i} className="text-lg font-bold text-white tracking-tight pt-4 pb-1">
+            <h2 key={i} className="text-lg sm:text-xl font-semibold text-[#2D2A26] tracking-tight pt-5 pb-1">
               {trimmed.replace("## ", "")}
             </h2>
           );
         }
         if (trimmed.startsWith("### ")) {
           return (
-            <h3 key={i} className="text-sm font-extrabold text-indigo-400 uppercase tracking-wider pt-2">
+            <h3 key={i} className="text-xs font-semibold text-[#A75D34] uppercase tracking-widest pt-3">
               {trimmed.replace("### ", "")}
             </h3>
           );
@@ -61,17 +57,17 @@ function MarkdownRenderer({ content }: { content: string }) {
             const boldPart = parts[0].replace(/\*\*/g, "");
             const normalPart = parts.slice(1).join("**: ");
             return (
-              <div key={i} className="flex gap-2 pl-3 items-start my-1 text-slate-300">
-                <span className="text-indigo-500 font-extrabold shrink-0 mt-1.5">•</span>
+              <div key={i} className="flex gap-2 pl-3 items-start my-1 text-[#2D2A26]">
+                <span className="text-[#A75D34] font-extrabold shrink-0 mt-1.5">•</span>
                 <span>
-                  <strong className="text-white font-bold">{boldPart}</strong>: {normalPart}
+                  <strong className="text-[#2D2A26] font-semibold">{boldPart}</strong>: <span className="text-[#6C6359] font-normal">{normalPart}</span>
                 </span>
               </div>
             );
           }
           return (
-            <div key={i} className="flex gap-2 pl-3 items-start my-1 text-slate-350">
-              <span className="text-indigo-500 font-extrabold shrink-0 mt-1.5">•</span>
+            <div key={i} className="flex gap-2 pl-3 items-start my-1 text-[#6C6359] font-normal">
+              <span className="text-[#A75D34] font-extrabold shrink-0 mt-1.5">•</span>
               <span>{listText}</span>
             </div>
           );
@@ -79,7 +75,7 @@ function MarkdownRenderer({ content }: { content: string }) {
 
         // 3. Horizontal line
         if (trimmed === "---" || trimmed === "***") {
-          return <hr key={i} className="border-slate-800 my-4" />;
+          return <hr key={i} className="border-[#EAE3DB] my-4" />;
         }
 
         // 4. Empty line
@@ -89,7 +85,7 @@ function MarkdownRenderer({ content }: { content: string }) {
 
         // 5. Normal paragraphs
         return (
-          <p key={i} className="font-medium text-slate-400">
+          <p key={i} className="text-sm text-[#6C6359] font-normal leading-relaxed">
             {trimmed}
           </p>
         );
@@ -156,10 +152,10 @@ export default function ReportsPage() {
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
-        <div className="h-16 bg-slate-800 rounded-2xl" />
+        <div className="h-16 bg-white border border-[#EAE3DB] rounded-2xl" />
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="h-96 bg-slate-800 rounded-2xl" />
-          <div className="md:col-span-3 h-96 bg-slate-800 rounded-2xl" />
+          <div className="h-96 bg-white border border-[#EAE3DB] rounded-2xl" />
+          <div className="md:col-span-3 h-96 bg-white border border-[#EAE3DB] rounded-2xl" />
         </div>
       </div>
     );
@@ -168,13 +164,13 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800/80 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#EAE3DB] pb-5">
         <div>
-          <p className="text-xs text-indigo-400 font-semibold tracking-wider uppercase">Periodic Synthesis</p>
-          <h1 className="text-2xl font-black text-white tracking-tight mt-1 flex items-center gap-2">
-            <FileText className="h-6 w-6 text-indigo-500" /> Research Reports
+          <p className="text-[10px] text-[#A75D34] font-bold tracking-widest uppercase">Periodic Synthesis</p>
+          <h1 className="text-3xl font-medium text-[#2C2924] tracking-tight mt-1">
+            Research Reports
           </h1>
-          <p className="text-xs text-slate-400 mt-1.5">
+          <p className="text-sm text-[#7C7267] font-normal leading-relaxed mt-2 max-w-2xl">
             Automated summaries compiling academic preprints, code star spikes, and domain developments.
           </p>
         </div>
@@ -183,7 +179,7 @@ export default function ReportsPage() {
         <button
           onClick={handleGenerateReport}
           disabled={generating}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-800 disabled:opacity-50 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/10 transition-all shrink-0 self-start sm:self-center"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#A75D34] hover:bg-[#8F4E29] disabled:bg-[#EAE3DB] disabled:opacity-50 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-[#A75D34]/5 transition-all shrink-0 self-start sm:self-center"
         >
           {generating ? (
             <>
@@ -201,8 +197,8 @@ export default function ReportsPage() {
 
       {/* Offline Warning */}
       {error && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-400 flex items-center gap-2">
-          <Sparkles className="h-4 w-4 animate-spin" />
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 flex items-center gap-2">
+          <Sparkles className="h-4 w-4" />
           <span>{error}</span>
         </div>
       )}
@@ -211,13 +207,13 @@ export default function ReportsPage() {
       <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
         {/* Left column: List of reports */}
         <div className="md:col-span-4 lg:col-span-3 space-y-3.5">
-          <h3 className="text-xs font-extrabold uppercase tracking-widest text-slate-500 px-1">
+          <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#8C8375] px-1">
             Historical Records
           </h3>
           <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
             {reports.length === 0 ? (
-              <div className="text-center py-8 rounded-xl border border-dashed border-slate-800">
-                <p className="text-slate-500 text-xs font-medium">No reports generated.</p>
+              <div className="text-center py-8 rounded-xl border border-dashed border-[#EAE3DB] bg-white">
+                <p className="text-[#8C8375] text-xs font-medium">No reports generated.</p>
               </div>
             ) : (
               reports.map((rep) => {
@@ -232,14 +228,14 @@ export default function ReportsPage() {
                     onClick={() => setSelectedReport(rep)}
                     className={`w-full flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
                       isSelected
-                        ? "bg-slate-900 border-indigo-500/40 text-white shadow-md shadow-indigo-500/5"
-                        : "bg-slate-900/20 border-slate-850 text-slate-400 hover:border-slate-800 hover:bg-slate-900/40"
+                        ? "bg-white border-[#A75D34] text-[#2D2A26] shadow-sm"
+                        : "bg-white border-[#EAE3DB] text-[#6C6359] hover:border-[#DFD8D0] hover:bg-[#FAF7F2]"
                     }`}
                   >
                     <div className={`mt-0.5 rounded-lg p-1.5 border shrink-0 ${
                       isSelected 
-                        ? "bg-indigo-500/10 border-indigo-500/30 text-indigo-400" 
-                        : "bg-slate-950/40 border-slate-800 text-slate-500"
+                        ? "bg-[#FFF9E6] border-[#FCE8B2] text-[#B45309]" 
+                        : "bg-[#FAF7F2] border-[#EAE3DB] text-[#8C8375]"
                     }`}>
                       <FileEdit className="h-4 w-4" />
                     </div>
@@ -247,7 +243,7 @@ export default function ReportsPage() {
                       <p className="text-xs font-bold leading-snug truncate">
                         {rep.title}
                       </p>
-                      <div className="flex items-center gap-1.5 text-[9px] text-slate-500 font-semibold uppercase tracking-wider">
+                      <div className="flex items-center gap-1.5 text-[9px] text-[#8C8375] font-semibold uppercase tracking-wider">
                         <span>{rep.report_type}</span>
                         <span>•</span>
                         <span className="flex items-center gap-0.5">
@@ -265,22 +261,22 @@ export default function ReportsPage() {
         {/* Right column: Selected report reader */}
         <div className="md:col-span-8 lg:col-span-9">
           {selectedReport ? (
-            <div className="rounded-2xl border border-slate-800 bg-slate-900/30 p-6 sm:p-8 shadow-xl backdrop-blur-sm relative">
+            <div className="rounded-2xl border border-[#EAE3DB] bg-white p-6 sm:p-8 relative">
               {/* Floating controls */}
               <div className="absolute top-6 right-6 flex items-center gap-2">
                 <button
                   onClick={handleCopy}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-950/60 hover:bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-300 hover:text-white transition-all shadow-md"
+                  className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3DB] bg-[#FAF7F2] hover:bg-[#F5EFEB] px-3.5 py-2 text-xs font-semibold text-[#6C6359] hover:text-[#2D2A26] transition-all shadow-sm"
                   title="Copy Raw Markdown"
                 >
                   {copySuccess ? (
                     <>
-                      <Check className="h-4 w-4 text-emerald-400" />
+                      <Check className="h-4 w-4 text-[#A75D34]" />
                       Copied!
                     </>
                   ) : (
                     <>
-                      <Copy className="h-4 w-4 text-slate-400" />
+                      <Copy className="h-4 w-4 text-[#8C8375]" />
                       Copy MD
                     </>
                   )}
@@ -290,8 +286,8 @@ export default function ReportsPage() {
               {/* Report Content */}
               <div className="space-y-4 max-w-none">
                 {/* Meta details */}
-                <div className="flex flex-wrap items-center gap-2 mb-6 text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                  <span className="rounded bg-indigo-500/10 border border-indigo-500/25 px-2 py-0.5 text-indigo-400">
+                <div className="flex flex-wrap items-center gap-2 mb-6 text-[10px] text-[#8C8375] font-bold uppercase tracking-wider">
+                  <span className="rounded bg-[#FAF7F2] border border-[#EAE3DB] px-2 py-0.5 text-[#A75D34]">
                     {selectedReport.report_type}
                   </span>
                   <span>Period: {selectedReport.period_start} to {selectedReport.period_end}</span>
@@ -304,9 +300,9 @@ export default function ReportsPage() {
               </div>
             </div>
           ) : (
-            <div className="text-center py-20 rounded-2xl border border-dashed border-slate-800 bg-slate-900/10 flex flex-col items-center justify-center">
-              <FileText className="h-10 w-10 text-slate-650 mb-3" />
-              <p className="text-slate-500 text-sm font-semibold">Select a report from the historical timeline to review.</p>
+            <div className="text-center py-20 rounded-2xl border border-dashed border-[#EAE3DB] bg-[#FAF7F2]/50 flex flex-col items-center justify-center">
+              <FileText className="h-10 w-10 text-[#8C8375] mb-3" />
+              <p className="text-[#8C8375] text-sm font-semibold">Select a report from the historical timeline to review.</p>
             </div>
           )}
         </div>

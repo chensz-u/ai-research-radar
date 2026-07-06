@@ -10,7 +10,7 @@ export default function TagList({ tags, activeTag, onTagClick }: TagListProps) {
   if (!tags || tags.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-1">
       {tags.map((tag) => {
         const isSelected = activeTag?.toLowerCase() === tag.toLowerCase();
         return (
@@ -19,14 +19,14 @@ export default function TagList({ tags, activeTag, onTagClick }: TagListProps) {
             type="button"
             disabled={!onTagClick}
             onClick={() => onTagClick?.(tag)}
-            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wide transition-all ${
+            className={`rounded px-1.5 py-0.5 text-[9px] font-semibold tracking-wide transition-all ${
               onTagClick 
-                ? "cursor-pointer hover:scale-105" 
+                ? "cursor-pointer" 
                 : "cursor-default"
             } ${
               isSelected
-                ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/20"
-                : "bg-slate-800/80 text-slate-300 border border-slate-700/40 hover:bg-slate-800 hover:text-slate-100"
+                ? "bg-[#A75D34] text-white"
+                : "bg-[#FAF7F2] text-[#6C6359] border border-[#E2DCD5] hover:bg-[#F5EFEB] hover:text-[#2D2A26]"
             }`}
           >
             {tag}
