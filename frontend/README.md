@@ -1,36 +1,14 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI Research Radar 看板
 
-## Getting Started
+在 `frontend/` 目录用 Node.js 22 运行。
 
-First, run the development server:
-
-```bash
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+访问 [localhost:3000](http://localhost:3000)。页面包括研究概览、论文、开源项目、模型和报告。详情页路径为 `/items/[id]`。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+[请求层](lib/api.ts)默认访问 `http://localhost:8000`。可通过 `NEXT_PUBLIC_API_BASE_URL` 指向其他后端。GET 请求失败时会在浏览器控制台记录提示，并显示[本地样例](lib/mock-data.ts)。联调时请核对网络请求和后端返回的条目 ID。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[运行完整项目](../README.md) · [数据类型](lib/types.ts) · [接口约定](../docs/frontend-contract.md)

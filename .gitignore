@@ -29,3 +29,7 @@ build/
 *.rar
 .DS_Store
 Thumbs.db
+
+# Recreated by the local API from data/seed
+/backend/ai_research_radar.db
+/backend/ai_research_radar.db-*
