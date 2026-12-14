@@ -36,7 +36,8 @@ export default function ItemDetail({ params }: ItemDetailProps) {
         setItem(data);
       } catch (err) {
         console.error("Failed to load item detail:", err);
-        setError("Could not load item details. Showing offline cache.");
+        setItem(null);
+        setError("Could not load this record. Check the link or the API connection.");
       } finally {
         setLoading(false);
       }
@@ -60,7 +61,7 @@ export default function ItemDetail({ params }: ItemDetailProps) {
   if (!item) {
     return (
       <div className="text-center py-20 rounded-2xl border border-dashed border-[#EAE3DB] bg-white">
-        <p className="text-[#8C8375] font-semibold text-sm">Item not found.</p>
+        <p className="text-[#8C8375] font-semibold text-sm">{error ?? "Item not found."}</p>
         <Link href="/" className="mt-4 inline-flex items-center gap-2 text-xs text-[#A75D34] hover:text-[#8F4E29] font-semibold underline">
           <ArrowLeft className="h-3 w-3" /> Back to Dashboard
         </Link>
@@ -258,7 +259,7 @@ export default function ItemDetail({ params }: ItemDetailProps) {
                 <span>Generated via {item.insight.llm_model}</span>
               </div>
               <p>Processed: {new Date(item.insight.generated_at).toLocaleString()}</p>
-              <p>Verification status: Source Verified • Checked</p>
+              <p>Data origin · {item.data_origin === "seed" ? "Sample catalogue" : item.data_origin === "collected" ? "Collected from source" : "Untracked"}</p>
             </div>
           )}
         </div>

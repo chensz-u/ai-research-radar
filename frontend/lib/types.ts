@@ -21,6 +21,7 @@ export interface AiInsight {
 }
 
 export interface ItemSummary {
+  data_origin?: "seed" | "collected" | "unknown";
   id: string;
   item_type: ItemType;
   title: string;
@@ -34,6 +35,8 @@ export interface ItemSummary {
 }
 
 export interface DashboardSummary {
+  reference_date?: string;
+  data_origins?: {seed: number; collected: number; unknown: number};
   paper_count_today: number;
   project_count_today: number;
   model_count_today: number;
@@ -43,14 +46,17 @@ export interface DashboardSummary {
     id: string;
     title: string;
     url: string;
-    stars: number;
-    star_delta_7d: number;
+    stars: number | null;
+    star_delta_7d: number | null;
     language: string | null;
   }[];
   latest_report_id: string | null;
 }
 
 export interface ReportSummary {
+  version?: number;
+  status?: "legacy" | "ready" | "partial" | "pending" | "empty" | "failed";
+  source_statuses?: Record<string, "success" | "failed" | "pending">;
   id: string;
   report_type: "daily" | "weekly" | "topic";
   title: string;

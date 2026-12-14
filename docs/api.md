@@ -24,13 +24,15 @@ Check the health status of the backend API.
 ## 2. Dashboard Endpoints
 
 ### GET `/api/dashboard/summary`
-Get the summary dashboard data, including counts for today, top tags, and hot projects.
+The three `*_count_today` counters use the most recent UTC publication date in the database, exposed as `reference_date`. If no item has a publication time the counters are zero and the reference date is the current UTC date. `data_origins` counts items across the whole database. A missing GitHub star count and an unavailable seven-day change are returned as null.
 
 - **Response (200 OK):**
   - Content-Type: `application/json`
   - Matches `DashboardSummary` in [frontend-contract.md](frontend-contract.md).
   ```json
   {
+    "reference_date": "2026-07-04",
+    "data_origins": { "seed": 50, "collected": 183, "unknown": 0 },
     "paper_count_today": 12,
     "project_count_today": 8,
     "model_count_today": 3,
@@ -45,7 +47,7 @@ Get the summary dashboard data, including counts for today, top tags, and hot pr
         "title": "example/agent-framework",
         "url": "https://github.com/example/agent-framework",
         "stars": 1234,
-        "star_delta_7d": 220,
+        "star_delta_7d": null,
         "language": "TypeScript"
       }
     ],
@@ -58,7 +60,7 @@ Get the summary dashboard data, including counts for today, top tags, and hot pr
 ## 3. Items Endpoints
 
 ### GET `/api/items`
-Query, filter, and paginate tracked items (papers, projects, models, articles).
+Query, filter, and paginate tracked items (papers, projects, models, articles). Both list and detail responses include `data_origin`, one of `seed`, `collected` or `unknown`. An item's origin is independent of its summary provider.
 
 - **Query Parameters:**
   - `type` (optional): Filter by type. One of `paper` | `project` | `model` | `article`.
@@ -75,6 +77,7 @@ Query, filter, and paginate tracked items (papers, projects, models, articles).
     "items": [
       {
         "id": "item_001",
+        "data_origin": "seed",
         "item_type": "paper",
         "title": "Vision Language Models Are Blind",
         "url": "https://arxiv.org/abs/2407.06581",
@@ -137,6 +140,9 @@ Retrieve list of reports (daily, weekly, topic).
   [
     {
       "id": "report_2026_07_04",
+      "version": 1,
+      "status": "legacy",
+      "source_statuses": {},
       "report_type": "daily",
       "title": "AI Research Daily - 2026-07-04",
       "period_start": "2026-07-04",
@@ -149,7 +155,7 @@ Retrieve list of reports (daily, weekly, topic).
   ```
 
 ### GET `/api/reports/latest`
-Retrieve the latest daily or weekly report.
+Retrieve the report with the latest generation timestamp, including revisions created by backfills.
 
 - **Response (200 OK):**
   - Matches `ReportSummary` in [frontend-contract.md](frontend-contract.md).
@@ -180,8 +186,13 @@ Retrieve details of a specific report.
   }
   ```
 
+### GET `/api/reports/{report_id}/versions`
+
+Returns all snapshots as a JSON array, newest first, including the current version. An unknown ID returns HTTP 404. See [report dates, coverage and revisions](frontend-contract.md#report-dates-coverage-and-revisions) for `version`, `status` and `source_statuses`.
+
 ### POST `/api/reports/generate`
-Trigger manual report generation for a specified date range.
+
+Generate a report over an inclusive UTC interval. A reversed interval returns HTTP 422. Only items published in the requested period are included. Repeating an unchanged request preserves the existing ID and version.
 
 - **Request Body:**
   ```json
@@ -197,9 +208,38 @@ Trigger manual report generation for a specified date range.
 
 ---
 
-## 5. Error Format
+## 5. Ingestion
 
-All error responses (4xx, 5xx) follow a standardized structured JSON format:
+### GET `/api/ingestion/status`
+
+Read source checkpoints and the last 20 runs, newest first. No provider requests are made.
+
+| Field | Meaning |
+| --- | --- |
+| `sources[]` | One entry per `source` (`arxiv`, `github`, `huggingface`). Each includes `status` (`idle`, `running`, `success`, `failed`), `last_run_id`, `last_success_at`, `watermark` and `error`. Absent timestamps, errors and IDs are null. |
+| `runs[]` | Each run has `id`, `trigger` (`manual`, `scheduled`, `retry`), `retry_of`, `started_at`, `finished_at`, `status` (`running`, `success`, `failed`, `partial`) and `results`. |
+| `runs[].results[]` | One result per requested source with `source`, `status`, `since`, `created`, `updated`, `skipped_duplicates`, `skipped_invalid` and `error`. Results marked `running` include work awaiting its turn. |
+
+### POST `/api/ingestion/run`
+
+Pass `{}` for all sources or select specific ones. Optional `since` must include a time zone and must not be in the future. It can extend the lower bound to find late records. The incremental query includes records at the last successful watermark to include ties. See [backfill limits and scheduling](../backend/README.md).
+
+```json
+{
+  "sources": ["arxiv", "github"],
+  "since": "2026-07-04T00:00:00Z"
+}
+```
+
+The request runs synchronously and returns the same structure as the status endpoint. Check `runs[0].status` and its per-source results even for HTTP 200. On a partial failure, successful sources retain their data, checkpoint and affected report revisions. A failed source keeps its previous watermark.
+
+### POST `/api/ingestion/runs/{run_id}/retry`
+
+No body is required. The new run targets only sources whose latest attempt is still a failure in this run, using the original time bounds. This also covers interrupted runs detected on startup. Returns the updated status structure. Both ingestion POST endpoints return HTTP 409 if ingestion is already running. Retrying a superseded or unknown run also returns HTTP 409. Invalid source names or invalid dates return HTTP 422.
+
+## 6. Error Format
+
+Item and report lookup errors use the following format. Ingestion conflicts return a string in `detail`. FastAPI validation errors use an array in `detail`.
 
 ```json
 {

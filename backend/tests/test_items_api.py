@@ -14,6 +14,7 @@ def test_items_api_filters_by_type_and_paginates():
     assert data["page_size"] == 5
     assert len(data["items"]) == 5
     assert all(item["item_type"] == "paper" for item in data["items"])
+    assert all(item["data_origin"] == "seed" for item in data["items"])
     assert data["items"][0]["source"]["name"] == "arXiv"
     assert data["items"][0]["insight"]["llm_provider"] == "mock"
 
@@ -40,6 +41,7 @@ def test_item_detail_returns_contract_shape():
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == "paper_001"
+    assert data["data_origin"] == "seed"
     assert data["source"] == {
         "id": "source_arxiv",
         "name": "arXiv",

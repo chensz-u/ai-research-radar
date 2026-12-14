@@ -1,312 +1,170 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { apiGet, apiPost } from "@/lib/api";
-import { ReportSummary } from "@/lib/types";
-import { 
-  FileText, 
-  Copy, 
-  Check, 
-  Sparkles, 
-  Calendar, 
-  PlusCircle, 
-  FileEdit
-} from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Check, Copy, FileText, RefreshCw } from "lucide-react";
+import { apiGet, apiPost, demoMode } from "@/lib/api";
+import type { ReportSummary } from "@/lib/types";
 
-// Simple custom Markdown parser component that renders report sections beautifully in warm light theme
-function MarkdownRenderer({ content }: { content: string }) {
-  if (!content) return null;
+const sourceNames: Record<string, string> = { github: "GitHub", arxiv: "arXiv", huggingface: "Hugging Face" };
+const coverage = {
+  legacy: ["Legacy", "This edition predates source tracking or comes from the sample catalogue."],
+  pending: ["Pending", "No items in this period yet. Some sources have not finished checking it."],
+  empty: ["Empty", "All sources checked. No items matched this date."],
+  failed: ["Failed", "No items found and a source failed. Retry the failed batch on the Ingestion page."],
+  partial: ["Partial", "Some sources are pending or failed. A later check can produce a new edition."],
+  ready: ["Ready", "All sources checked. The report includes up to ten matching entries."],
+};
 
-  const lines = content.split("\n");
-
-  return (
-    <div className="space-y-4 text-[#6C6359] text-sm leading-relaxed">
-      {lines.map((line, i) => {
-        const trimmed = line.trim();
-
-        // 1. Headers
-        if (trimmed.startsWith("# ")) {
-          return (
-            <h1 key={i} className="text-xl sm:text-2xl font-semibold text-[#2D2A26] tracking-tight pt-5 pb-2 border-b border-[#EAE3DB]">
-              {trimmed.replace("# ", "")}
-            </h1>
-          );
-        }
-        if (trimmed.startsWith("## ")) {
-          return (
-            <h2 key={i} className="text-lg sm:text-xl font-semibold text-[#2D2A26] tracking-tight pt-5 pb-1">
-              {trimmed.replace("## ", "")}
-            </h2>
-          );
-        }
-        if (trimmed.startsWith("### ")) {
-          return (
-            <h3 key={i} className="text-xs font-semibold text-[#A75D34] uppercase tracking-widest pt-3">
-              {trimmed.replace("### ", "")}
-            </h3>
-          );
-        }
-
-        // 2. Lists
-        if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-          const listText = trimmed.substring(2);
-          // Simple bold parser
-          const isBold = listText.startsWith("**") && listText.includes("**: ");
-          if (isBold) {
-            const parts = listText.split("**: ");
-            const boldPart = parts[0].replace(/\*\*/g, "");
-            const normalPart = parts.slice(1).join("**: ");
-            return (
-              <div key={i} className="flex gap-2 pl-3 items-start my-1 text-[#2D2A26]">
-                <span className="text-[#A75D34] font-extrabold shrink-0 mt-1.5">•</span>
-                <span>
-                  <strong className="text-[#2D2A26] font-semibold">{boldPart}</strong>: <span className="text-[#6C6359] font-normal">{normalPart}</span>
-                </span>
-              </div>
-            );
-          }
-          return (
-            <div key={i} className="flex gap-2 pl-3 items-start my-1 text-[#6C6359] font-normal">
-              <span className="text-[#A75D34] font-extrabold shrink-0 mt-1.5">•</span>
-              <span>{listText}</span>
-            </div>
-          );
-        }
-
-        // 3. Horizontal line
-        if (trimmed === "---" || trimmed === "***") {
-          return <hr key={i} className="border-[#EAE3DB] my-4" />;
-        }
-
-        // 4. Empty line
-        if (trimmed === "") {
-          return <div key={i} className="h-2" />;
-        }
-
-        // 5. Normal paragraphs
-        return (
-          <p key={i} className="text-sm text-[#6C6359] font-normal leading-relaxed">
-            {trimmed}
-          </p>
-        );
-      })}
-    </div>
-  );
+function ReportBody({ content }: { content: string }) {
+  return <div className="space-y-3 break-words text-sm leading-7 text-stone-700">
+    {content.split("\n").map((line, index) => {
+      if (line.startsWith("# ")) return <h2 key={index} className="mb-4 text-2xl font-semibold leading-tight tracking-tight text-stone-900">{line.slice(2)}</h2>;
+      if (line.startsWith("## ")) return <h3 key={index} className="mt-6 border-t border-stone-200 pt-4 text-lg font-semibold text-stone-900">{line.slice(3)}</h3>;
+      if (!line.trim()) return null;
+      const link = line.match(/(https?:\/\/[^\s)]+)\)?$/);
+      const text = (link ? line.slice(0, link.index) : line).replace(/[: (]+$/, "");
+      return <p key={index} className="[overflow-wrap:anywhere]">{text.replace(/^- /, "• ")} {link && (
+        <a className="font-medium text-[#954c28] underline underline-offset-2" href={link[1]} target="_blank" rel="noreferrer">
+          Source<ArrowUpRight className="inline h-3 w-3" />
+        </a>
+      )}</p>;
+    })}
+  </div>;
 }
 
 export default function ReportsPage() {
   const [reports, setReports] = useState<ReportSummary[]>([]);
-  const [selectedReport, setSelectedReport] = useState<ReportSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [copySuccess, setCopySuccess] = useState(false);
-  const [generating, setGenerating] = useState(false);
+  const [current, setCurrent] = useState<ReportSummary>();
+  const [history, setHistory] = useState<ReportSummary[]>([]);
+  const [archive, setArchive] = useState<ReportSummary>();
+  const [day, setDay] = useState(() => new Date(Date.now() - 86400000).toISOString().slice(0,10));
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const selected = archive ?? current;
+  const state = selected?.status ?? "legacy";
+  const [label, detail] = coverage[state];
 
   useEffect(() => {
-    async function loadReports() {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await apiGet<ReportSummary[]>("/api/reports");
-        setReports(data);
-        if (data.length > 0) {
-          setSelectedReport(data[0]); // Default to latest report
-        }
-      } catch (err) {
-        console.error("Failed to load reports:", err);
-        setError("Error loading reports from server. Displaying offline entries.");
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadReports();
+    let active = true;
+    const requested = new URLSearchParams(window.location.search).get("id");
+    apiGet<ReportSummary[]>("/api/reports").then(list => {
+      if (!active) return;
+      setReports(list);
+      setCurrent(list.find(r => r.id === requested) ?? list[0]);
+    }).catch(() => { if (active) setError("Could not load reports. Check the API connection."); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
   }, []);
 
-  const handleCopy = async () => {
-    if (!selectedReport) return;
-    try {
-      await navigator.clipboard.writeText(selectedReport.markdown_content);
-      setCopySuccess(true);
-      setTimeout(() => setCopySuccess(false), 2000);
-    } catch (err) {
-      console.error("Failed to copy report:", err);
-    }
-  };
+  useEffect(() => {
+    if (!current || demoMode || (current.version ?? 1) <= 1) return;
+    let active = true;
+    apiGet<ReportSummary[]>("/api/reports/" + encodeURIComponent(current.id) + "/versions")
+      .then(list => { if (active) setHistory(list); })
+      .catch(() => { if (active) setError("Version history unavailable. The current report is still readable."); });
+    return () => { active = false; };
+  }, [current]);
 
-  const handleGenerateReport = async () => {
-    try {
-      setGenerating(true);
-      setError(null);
-      const newReport = await apiPost<ReportSummary, Record<string, never>>("/api/reports/generate", {});
-      setReports((prev) => [newReport, ...prev]);
-      setSelectedReport(newReport);
-      alert("Successfully generated new report!");
-    } catch (err) {
-      console.error("Failed to generate report:", err);
-      setError("Failed to trigger automated report generation. Backend may be offline.");
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="space-y-6 animate-pulse">
-        <div className="h-16 bg-white border border-[#EAE3DB] rounded-2xl" />
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="h-96 bg-white border border-[#EAE3DB] rounded-2xl" />
-          <div className="md:col-span-3 h-96 bg-white border border-[#EAE3DB] rounded-2xl" />
-        </div>
-      </div>
-    );
+  function choose(report: ReportSummary) {
+    setNotice("");
+    setError("");
+    setArchive(undefined);
+    if (report !== current) setHistory([]);
+    setCurrent(report);
+    window.history.replaceState(null, "", "/reports?id=" + encodeURIComponent(report.id));
   }
 
-  return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#EAE3DB] pb-5">
-        <div>
-          <p className="text-[10px] text-[#A75D34] font-bold tracking-widest uppercase">Periodic Synthesis</p>
-          <h1 className="text-3xl font-medium text-[#2C2924] tracking-tight mt-1">
-            Research Reports
-          </h1>
-          <p className="text-sm text-[#7C7267] font-normal leading-relaxed mt-2 max-w-2xl">
-            Automated summaries compiling academic preprints, code star spikes, and domain developments.
-          </p>
-        </div>
+  async function generate() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const next = await apiPost<ReportSummary>("/api/reports/generate", {
+        report_type: "daily", period_start: day, period_end: day,
+      });
+      const previous = reports.find(r => r.id === next.id);
+      choose(next);
+      setReports([next, ...reports.filter(r => r.id !== next.id)]);
+      setNotice(previous?.version === next.version
+        ? "Unchanged · No duplicate edition created."
+        : "Saved edition " + next.version + " for " + next.period_start + ".");
+    } catch {
+      setError("Could not generate the report. Check the API connection and date, then retry.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-        {/* Generate Report Button */}
-        <button
-          onClick={handleGenerateReport}
-          disabled={generating}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#A75D34] hover:bg-[#8F4E29] disabled:bg-[#EAE3DB] disabled:opacity-50 px-4 py-2.5 text-xs font-semibold text-white shadow-sm shadow-[#A75D34]/5 transition-all shrink-0 self-start sm:self-center"
-        >
-          {generating ? (
-            <>
-              <Sparkles className="h-4 w-4 animate-spin" />
-              Generating...
-            </>
-          ) : (
-            <>
-              <PlusCircle className="h-4 w-4" />
-              Generate Today&apos;s Report
-            </>
-          )}
-        </button>
+  async function copy() {
+    if (!selected) return;
+    try {
+      await navigator.clipboard.writeText(selected.markdown_content);
+      setNotice("Copied Markdown");
+    } catch {
+      setError("Clipboard unavailable. Select the text to copy it.");
+    }
+  }
+
+  return <div className="space-y-6">
+    <section className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EAE3DB] pb-5">
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-widest text-[#99542f]">Daily editions · UTC</p>
+        <h1 className="mt-1 text-3xl font-medium tracking-tight">Research reports</h1>
+        <p className="mt-2 text-sm text-stone-600">Compare editions and check source coverage.</p>
       </div>
-
-      {/* Offline Warning */}
-      {error && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 flex items-center gap-2">
-          <Sparkles className="h-4 w-4" />
-          <span>{error}</span>
+      {!demoMode && <form onSubmit={event => {event.preventDefault(); void generate();}} className="flex flex-wrap items-end gap-2">
+        <label className="text-xs font-medium text-stone-600">Report day (UTC)
+          <input className="mt-2 block rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm" type="date" required value={day} onChange={e=>setDay(e.target.value)} disabled={busy}/>
+        </label>
+        <button disabled={busy || !day} className="inline-flex items-center gap-2 rounded-xl bg-[#984d29] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#803e22] disabled:opacity-50">
+          <RefreshCw className={"h-4 w-4 " + (busy ? "animate-spin" : "")}/>Generate report
+        </button>
+      </form>}
+    </section>
+    {error && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">{error}</div>}
+    {notice && <div role="status" className="flex items-center gap-2 text-sm text-emerald-800"><Check className="h-4 w-4"/>{notice}</div>}
+    <div className="grid min-w-0 items-start gap-5 md:grid-cols-[minmax(180px,1fr)_minmax(0,2.7fr)]">
+      <nav className="min-w-0 space-y-2" aria-label="Report dates">
+        <p className="mb-3 text-[11px] font-bold uppercase tracking-widest text-stone-500">Report library</p>
+        {!reports.length && !error && <p className="text-sm text-stone-500">{busy ? "Loading…" : "No reports yet."}</p>}
+        {reports.map(report => <button key={report.id} onClick={()=>choose(report)} disabled={busy}
+          aria-current={report.id === current?.id ? "page" : undefined}
+          className="block w-full rounded-xl border border-[#EAE3DB] bg-white px-4 py-3 text-left hover:border-[#B77552] aria-[current=page]:border-[#B77552] aria-[current=page]:bg-[#FCF1E8]">
+          <span className="flex items-center gap-1 text-xs font-semibold"><FileText className="h-4 w-4"/> {report.period_start}</span>
+          <span className="mt-2 block text-xs capitalize text-stone-600">{report.report_type} · v{report.version ?? 1} · {report.item_ids.length} items</span>
+        </button>)}
+      </nav>
+      {selected && current && <article className="min-w-0 rounded-2xl border border-[#EAE3DB] bg-white p-5 shadow-sm sm:p-7">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <label className="font-medium text-stone-600">Report version
+            <select value={selected.version ?? 1} onChange={e=>{
+              setArchive(history.find(r => r.version === Number(e.target.value)));
+              setNotice("");
+            }} className="ml-2 rounded-lg border border-stone-300 bg-white p-1.5">
+              {(history.length ? history : [current]).map((entry,index)=>
+                <option key={entry.version ?? 1} value={entry.version ?? 1}>v{entry.version ?? 1} {index === 0 ? "· Current" : "· Archived"}</option>)}
+            </select>
+          </label>
+          <button className="flex items-center gap-1.5 font-medium text-[#984d29]" onClick={copy}><Copy className="h-4 w-4"/> Copy Markdown</button>
         </div>
-      )}
-
-      {/* Main split layout */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-        {/* Left column: List of reports */}
-        <div className="md:col-span-4 lg:col-span-3 space-y-3.5">
-          <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#8C8375] px-1">
-            Historical Records
-          </h3>
-          <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
-            {reports.length === 0 ? (
-              <div className="text-center py-8 rounded-xl border border-dashed border-[#EAE3DB] bg-white">
-                <p className="text-[#8C8375] text-xs font-medium">No reports generated.</p>
-              </div>
-            ) : (
-              reports.map((rep) => {
-                const isSelected = selectedReport?.id === rep.id;
-                const formattedDate = new Date(rep.created_at).toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                });
-                return (
-                  <button
-                    key={rep.id}
-                    onClick={() => setSelectedReport(rep)}
-                    className={`w-full flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
-                      isSelected
-                        ? "bg-white border-[#A75D34] text-[#2D2A26] shadow-sm"
-                        : "bg-white border-[#EAE3DB] text-[#6C6359] hover:border-[#DFD8D0] hover:bg-[#FAF7F2]"
-                    }`}
-                  >
-                    <div className={`mt-0.5 rounded-lg p-1.5 border shrink-0 ${
-                      isSelected 
-                        ? "bg-[#FFF9E6] border-[#FCE8B2] text-[#B45309]" 
-                        : "bg-[#FAF7F2] border-[#EAE3DB] text-[#8C8375]"
-                    }`}>
-                      <FileEdit className="h-4 w-4" />
-                    </div>
-                    <div className="space-y-1 overflow-hidden">
-                      <p className="text-xs font-bold leading-snug truncate">
-                        {rep.title}
-                      </p>
-                      <div className="flex items-center gap-1.5 text-[9px] text-[#8C8375] font-semibold uppercase tracking-wider">
-                        <span>{rep.report_type}</span>
-                        <span>•</span>
-                        <span className="flex items-center gap-0.5">
-                          <Calendar className="h-2.5 w-2.5" /> {formattedDate}
-                        </span>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })
-            )}
+        <div data-testid="report-coverage" className="mb-6 space-y-2 rounded-xl bg-[#FAF7F2] p-4 text-xs leading-5 text-stone-700">
+          <div className="flex flex-wrap items-center gap-3">
+            <strong className={state === "ready" ? "text-emerald-800" : "text-[#93421c]"}>{label}</strong>
+            <span>{selected.item_ids.length} items</span>
+            <span>{selected.period_start} – {selected.period_end} UTC</span>
+          </div>
+          <p>{detail}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {Object.entries(selected.source_statuses ?? {}).map(([key,value])=>
+              <span key={key} className="rounded-lg border border-stone-200 bg-white px-2 py-0.5">{sourceNames[key] ?? key} {value}</span>)}
+            {!demoMode && <Link className="text-[#984d29] underline" href="/ingestion">Inspect sources</Link>}
           </div>
         </div>
-
-        {/* Right column: Selected report reader */}
-        <div className="md:col-span-8 lg:col-span-9">
-          {selectedReport ? (
-            <div className="rounded-2xl border border-[#EAE3DB] bg-white p-6 sm:p-8 relative">
-              {/* Floating controls */}
-              <div className="absolute top-6 right-6 flex items-center gap-2">
-                <button
-                  onClick={handleCopy}
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#EAE3DB] bg-[#FAF7F2] hover:bg-[#F5EFEB] px-3.5 py-2 text-xs font-semibold text-[#6C6359] hover:text-[#2D2A26] transition-all shadow-sm"
-                  title="Copy Raw Markdown"
-                >
-                  {copySuccess ? (
-                    <>
-                      <Check className="h-4 w-4 text-[#A75D34]" />
-                      Copied!
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-4 w-4 text-[#8C8375]" />
-                      Copy MD
-                    </>
-                  )}
-                </button>
-              </div>
-
-              {/* Report Content */}
-              <div className="space-y-4 max-w-none">
-                {/* Meta details */}
-                <div className="flex flex-wrap items-center gap-2 mb-6 text-[10px] text-[#8C8375] font-bold uppercase tracking-wider">
-                  <span className="rounded bg-[#FAF7F2] border border-[#EAE3DB] px-2 py-0.5 text-[#A75D34]">
-                    {selectedReport.report_type}
-                  </span>
-                  <span>Period: {selectedReport.period_start} to {selectedReport.period_end}</span>
-                  <span>•</span>
-                  <span>Generated: {new Date(selectedReport.created_at).toLocaleString()}</span>
-                </div>
-
-                {/* Markdown Parser */}
-                <MarkdownRenderer content={selectedReport.markdown_content} />
-              </div>
-            </div>
-          ) : (
-            <div className="text-center py-20 rounded-2xl border border-dashed border-[#EAE3DB] bg-[#FAF7F2]/50 flex flex-col items-center justify-center">
-              <FileText className="h-10 w-10 text-[#8C8375] mb-3" />
-              <p className="text-[#8C8375] text-sm font-semibold">Select a report from the historical timeline to review.</p>
-            </div>
-          )}
-        </div>
-      </div>
+        <ReportBody content={selected.markdown_content}/>
+        <p className="mt-6 border-t border-stone-200 pt-4 text-xs text-stone-500">Generated {new Date(selected.created_at).toUTCString()}</p>
+      </article>}
     </div>
-  );
+  </div>;
 }

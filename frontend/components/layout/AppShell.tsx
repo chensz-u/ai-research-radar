@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Sidebar from "./Sidebar";
+import { demoMode } from "@/lib/api";
 import Header from "./Header";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -18,8 +19,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <Header onMenuClick={() => setSidebarOpen(true)} />
 
         {/* Dynamic Page Content */}
-        <main className="flex-1 overflow-y-auto bg-[#FAF7F2] p-8 md:p-12">
+        <main className="flex-1 overflow-y-auto bg-[#FAF7F2] p-4 sm:p-7 xl:p-10">
           <div className="mx-auto max-w-7xl">
+            {demoMode && <aside className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Demo catalogue · Sample data only. Ingestion and report generation are disabled.</aside>}
             {children}
           </div>
         </main>

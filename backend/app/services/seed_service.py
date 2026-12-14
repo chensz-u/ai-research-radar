@@ -9,10 +9,11 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.dates import as_utc, parse_datetime
 from app.db.base import Base
 from app.db.session import engine
 from app.models.ai_insight import AiInsight
-from app.models.item import Item
+from app.models.item import Item, ItemProvenance
 from app.models.report import Report
 from app.models.source import Source
 
@@ -23,13 +24,6 @@ class SeedImportResult:
     items_created: int = 0
     insights_created: int = 0
     reports_created: int = 0
-
-
-def parse_datetime(value: str | None) -> datetime | None:
-    if not value:
-        return None
-    normalized = value.replace("Z", "+00:00")
-    return datetime.fromisoformat(normalized)
 
 
 def parse_date(value: str) -> date:
@@ -77,6 +71,24 @@ def import_sources(session: Session, path: Path) -> int:
     return created
 
 
+def _recognize_seed(item: Item, row: dict) -> None:
+    if (item.provenance is None and
+            all(getattr(item, key) == row[key] for key in ("id", "url", "title", "source_id", "item_type"))
+            and as_utc(item.published_at) == parse_datetime(row.get("published_at"))):
+        item.provenance = ItemProvenance(origin="seed")
+
+
+def recognize_legacy_seeds(session: Session, seed_dir: Path) -> None:
+    """Existing V1 rows can be identified even when automatic import is disabled."""
+    for filename in ("papers.json", "projects.json", "models.json"):
+        if not (seed_dir / filename).is_file():
+            continue
+        seeds = {row["id"]: row for row in load_json(seed_dir / filename)}
+        for item in session.scalars(select(Item).where(Item.id.in_(seeds))):
+            _recognize_seed(item, seeds[item.id])
+    session.commit()
+
+
 def import_items(session: Session, seed_dir: Path) -> tuple[int, int]:
     created_items = 0
     created_insights = 0
@@ -84,9 +96,11 @@ def import_items(session: Session, seed_dir: Path) -> tuple[int, int]:
         for row in load_json(seed_dir / filename):
             existing = session.scalar(select(Item).where(Item.url == row["url"]))
             if existing:
+                _recognize_seed(existing, row)
                 continue
             item = Item(
                 id=row["id"],
+                provenance=ItemProvenance(origin="seed"),
                 source_id=row["source_id"],
                 item_type=row["item_type"],
                 title=row["title"],

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { 
   LayoutDashboard, 
+  RefreshCw,
   BookOpen, 
   Github, 
   Cpu, 
@@ -25,6 +26,7 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
     { name: "Papers", href: "/papers", icon: BookOpen },
     { name: "Projects", href: "/projects", icon: Github },
     { name: "Models", href: "/models", icon: Cpu },
+    { name: "Ingestion", href: "/ingestion", icon: RefreshCw },
     { name: "Reports", href: "/reports", icon: FileText },
   ];
 
@@ -88,9 +90,9 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
         <div className="p-4 border-t border-[#EAE3DB] bg-[#FAF7F2]">
           <div className="flex items-center gap-2 px-2 py-1">
             <div className="h-1.5 w-1.5 rounded-full bg-[#A75D34]" />
-            <span className="text-xs text-[#6C6359] font-medium">Radar Active</span>
+            <span className="text-xs text-[#6C6359] font-medium">Research Radar · V2</span>
           </div>
-          <p className="mt-0.5 px-2 text-[10px] text-[#8C8375]">v0.1.0 • Source Verified</p>
+          <p className="mt-0.5 px-2 text-[10px] text-[#8C8375]">All reporting periods use UTC</p>
         </div>
       </aside>
     </>

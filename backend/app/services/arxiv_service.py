@@ -3,8 +3,11 @@ from __future__ import annotations
 import re
 import urllib.parse
 import xml.etree.ElementTree as ET
+from datetime import datetime
 
 import httpx
+
+from app.services.incremental import collect_page
 
 
 ARXIV_API_URL = "https://export.arxiv.org/api/query"
@@ -15,6 +18,7 @@ def fetch_arxiv_papers(
     query: str = "cat:cs.AI OR cat:cs.CL OR cat:cs.CV OR cat:cs.LG",
     max_results: int = 50,
     client: httpx.Client | None = None,
+    since: datetime | None = None,
 ) -> list[dict]:
     params = {
         "search_query": query,
@@ -26,9 +30,15 @@ def fetch_arxiv_papers(
     close_client = client is None
     client = client or httpx.Client(timeout=20.0)
     try:
-        response = client.get(ARXIV_API_URL, params=params)
-        response.raise_for_status()
-        return parse_arxiv_feed(response.text)
+        rows: list[dict] = []
+        for start in range(0, 10000, max_results):
+            params["start"] = str(start)
+            response = client.get(ARXIV_API_URL, params=params)
+            response.raise_for_status()
+            page = parse_arxiv_feed(response.text)
+            if not collect_page(rows, page, since) or len(page) < max_results:
+                return rows
+        raise ValueError("incomplete arXiv page range")
     finally:
         if close_client:
             client.close()
@@ -36,9 +46,13 @@ def fetch_arxiv_papers(
 
 def parse_arxiv_feed(xml_text: str) -> list[dict]:
     root = ET.fromstring(xml_text)
+    if root.tag != "{http://www.w3.org/2005/Atom}feed":
+        raise ValueError("invalid arXiv feed")
     rows: list[dict] = []
     for entry in root.findall("atom:entry", ATOM_NS):
         raw_id = text(entry, "atom:id")
+        if text(entry, "atom:title").lower() == "error" and "/api/errors" in raw_id:
+            raise ValueError("arXiv returned a query error")
         external_id = normalize_arxiv_id(raw_id)
         if not external_id:
             continue

@@ -31,6 +31,7 @@ export interface AiInsight {
 
 export interface ItemSummary {
   id: string;
+  data_origin: "seed" | "collected" | "unknown";
   item_type: ItemType;
   title: string;
   url: string;
@@ -43,6 +44,8 @@ export interface ItemSummary {
 }
 
 export interface DashboardSummary {
+  reference_date: string;
+  data_origins: { seed: number; collected: number; unknown: number };
   paper_count_today: number;
   project_count_today: number;
   model_count_today: number;
@@ -52,8 +55,8 @@ export interface DashboardSummary {
     id: string;
     title: string;
     url: string;
-    stars: number;
-    star_delta_7d: number;
+    stars: number | null;
+    star_delta_7d: number | null;
     language: string | null;
   }[];
   latest_report_id: string | null;
@@ -61,6 +64,9 @@ export interface DashboardSummary {
 
 export interface ReportSummary {
   id: string;
+  version: number;
+  status: "ready" | "empty" | "pending" | "partial" | "failed" | "legacy";
+  source_statuses: Record<string, "success" | "failed" | "pending">;
   report_type: "daily" | "weekly" | "topic";
   title: string;
   period_start: string;
@@ -71,12 +77,36 @@ export interface ReportSummary {
 }
 ```
 
+## Report dates, coverage and revisions
+
+`POST /api/reports/generate` accepts a report type and an inclusive UTC date range. A reversed range returns HTTP 422. The service selects up to ten items by publication time, newest first, with ascending item ID as the tie-breaker. Items with unknown publication times or dates outside the period are excluded, including on days with no matches.
+
+The `source_statuses` keys are `arxiv`, `github` and `huggingface`. A source counts as successful for a period once a check that started after the final UTC day has succeeded. This records collection progress. It cannot establish that a provider returned its entire historical catalog.
+
+| Report status | Items in period | Source checks |
+| --- | --- | --- |
+| `ready` | At least one | All succeeded |
+| `partial` | At least one | At least one pending or failed |
+| `empty` | None | All succeeded |
+| `pending` | None | At least one pending, none failed |
+| `failed` | None | At least one failed |
+| `legacy` | As originally stored | Untracked historical or imported report, with `source_statuses: {}` |
+
+`GET /api/reports/{report_id}/versions` returns a `ReportSummary[]` in descending version order, including the current report. Unknown IDs return HTTP 404. Use the pair `(id, version)` to identify one snapshot. Version 1 is the first rendering. An updated selection, rendered content or source coverage creates a new version under the same ID. Repeating a request with unchanged results preserves the version and timestamp. Refresh the report after collection or a retry to pick up any changes.
+
+The dashboard's `latest_report_id` and `GET /api/reports/latest` use the most recent generation time. Backfilling an earlier date can make its revised report the latest one. The existing dashboard `*_count_today` fields count items on the latest publication date in the database. Use the report's own UTC range, item IDs and status for daily reporting.
+
+`reference_date` is the UTC publication date used for the dashboard counts. With no timestamped items it defaults to today's UTC date and the counts are zero. `data_origins` covers the full dataset. A seed record carries `data_origin: "seed"`, a provider record carries `"collected"`, and historical records without a verified source carry `"unknown"`. Stars are nullable. Seven-day changes are unavailable until historical snapshots are recorded.
+
+The [ingestion API](api.md#5-ingestion) exposes checkpoint timestamps, batch outcomes, and source-level retries.
+
 ## JSON Examples
 
 ### 1. Item Detail (e.g., Paper with AI Insight)
 ```json
 {
   "id": "item_001",
+  "data_origin": "seed",
   "item_type": "paper",
   "title": "Vision Language Models Are Blind",
   "url": "https://arxiv.org/abs/2407.06581",
@@ -108,6 +138,8 @@ export interface ReportSummary {
 ### 2. Dashboard Summary
 ```json
 {
+  "reference_date": "2026-07-04",
+  "data_origins": { "seed": 50, "collected": 183, "unknown": 0 },
   "paper_count_today": 12,
   "project_count_today": 8,
   "model_count_today": 3,
@@ -122,7 +154,7 @@ export interface ReportSummary {
       "title": "example/agent-framework",
       "url": "https://github.com/example/agent-framework",
       "stars": 1234,
-      "star_delta_7d": 220,
+      "star_delta_7d": null,
       "language": "TypeScript"
     }
   ],
@@ -134,6 +166,9 @@ export interface ReportSummary {
 ```json
 {
   "id": "report_2026_07_04",
+  "version": 1,
+  "status": "legacy",
+  "source_statuses": {},
   "report_type": "daily",
   "title": "AI Research Daily - 2026-07-04",
   "period_start": "2026-07-04",

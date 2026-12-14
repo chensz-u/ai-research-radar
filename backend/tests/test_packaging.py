@@ -27,6 +27,9 @@ def test_backend_dockerfile_copies_app_and_seed_data_from_root_context():
     assert '"${FRONTEND_PORT:-3000}:3000"' in compose
     assert '"${POSTGRES_PORT:-5432}:5432"' in compose
     assert '"${REDIS_PORT:-6379}:6379"' in compose
+    assert 'ENABLE_SCHEDULER: "${ENABLE_SCHEDULER:-false}"' in compose
+    assert 'AUTO_SEED: "${AUTO_SEED:-true}"' in compose
+    assert 'DATABASE_URL: "${DATABASE_URL:-' in compose
     assert "NEXT_PUBLIC_API_BASE_URL: http://localhost:${BACKEND_PORT:-8000}" in compose
 
 

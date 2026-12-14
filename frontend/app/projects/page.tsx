@@ -42,7 +42,9 @@ export default function ProjectsList() {
         setTotal(data.total);
       } catch (err) {
         console.error("Failed to load projects:", err);
-        setError("Error loading projects from server. Displaying offline records.");
+        setItems([]);
+        setTotal(0);
+        setError("Could not load projects. Check the API connection.");
       } finally {
         setLoading(false);
       }
@@ -89,7 +91,7 @@ export default function ProjectsList() {
         availableTags={availableTags}
       />
 
-      {/* Offline Alert */}
+      {/* Request error */}
       {error && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 flex items-center gap-2">
           <Sparkles className="h-4 w-4" />
@@ -104,7 +106,7 @@ export default function ProjectsList() {
             <div key={i} className="h-64 rounded-2xl border border-[#EAE3DB] bg-white" />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : error ? null : items.length === 0 ? (
         <div className="text-center py-20 rounded-2xl border border-dashed border-[#EAE3DB] bg-white">
           <p className="text-[#8C8375] text-sm font-semibold">No repositories found matching the filters.</p>
           <button

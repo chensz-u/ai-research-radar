@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+from app.core.dates import as_utc
 from app.models.ai_insight import AiInsight
 from app.models.item import Item
-from app.models.report import Report
+from app.models.report import Report, ReportRevision
 from app.models.source import Source
 
 
@@ -47,11 +48,12 @@ def serialize_insight(insight: AiInsight | None) -> dict | None:
 def serialize_item(item: Item) -> dict:
     return {
         "id": item.id,
+        "data_origin": item.data_origin,
         "item_type": item.item_type,
         "title": item.title,
         "url": item.url,
         "external_id": item.external_id,
-        "published_at": iso_datetime(item.published_at),
+        "published_at": iso_datetime(as_utc(item.published_at)),
         "raw_summary": item.raw_summary,
         "language": item.language,
         "source": serialize_source(item.source),
@@ -59,15 +61,17 @@ def serialize_item(item: Item) -> dict:
     }
 
 
-def serialize_report(report: Report) -> dict:
+def serialize_report(report: Report | ReportRevision) -> dict:
     return {
         "id": report.id,
+        "version": report.version,
+        "status": report.status,
+        "source_statuses": report.source_statuses,
         "report_type": report.report_type,
         "title": report.title,
         "period_start": iso_date(report.period_start),
         "period_end": iso_date(report.period_end),
         "markdown_content": report.markdown_content,
         "item_ids": report.item_ids,
-        "created_at": iso_datetime(report.created_at),
+        "created_at": iso_datetime(as_utc(report.created_at)),
     }
-

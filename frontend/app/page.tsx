@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { apiGet } from "@/lib/api";
+import { apiGet, demoMode } from "@/lib/api";
 import { DashboardSummary } from "@/lib/types";
 import { 
   BookOpen, 
@@ -10,7 +10,6 @@ import {
   Cpu, 
   Database,
   ArrowUpRight,
-  Sparkles,
   FileText,
   Calendar,
   ChevronRight
@@ -29,7 +28,7 @@ export default function Dashboard() {
         setData(summary);
       } catch (err) {
         console.error("Failed to load dashboard summary:", err);
-        setError("Unable to load overview summary. Displaying offline data.");
+        setError("Dashboard unavailable. Check your API connection and retry.");
       } finally {
         setLoading(false);
       }
@@ -55,20 +54,17 @@ export default function Dashboard() {
     );
   }
 
-  // Fallback to offline defaults if fetch failed and no data
-  const summary = data || {
-    paper_count_today: 0,
-    project_count_today: 0,
-    model_count_today: 0,
-    total_items: 0,
-    top_tags: [],
-    hot_projects: [],
-    latest_report_id: null
-  };
-
+  if (error || !data) return (
+    <div role="alert" className="rounded-xl border border-orange-200 bg-white p-6 text-sm text-orange-950">
+      {error ?? "Dashboard unavailable."}
+      <button onClick={() => window.location.reload()} className="ml-4 font-semibold underline">Retry</button>
+    </div>
+  );
+  const summary = data;
+  const origins = data.data_origins;
   const metrics = [
     {
-      name: "Papers Ingested Today",
+      name: "Papers published",
       value: summary.paper_count_today,
       href: "/papers",
       color: "from-amber-500/10 to-orange-500/10 border-amber-200 text-amber-700",
@@ -76,7 +72,7 @@ export default function Dashboard() {
       desc: "New preprints and research papers"
     },
     {
-      name: "GitHub Repos Tracked",
+      name: "GitHub projects",
       value: summary.project_count_today,
       href: "/projects",
       color: "from-orange-500/10 to-red-500/10 border-orange-200 text-orange-700",
@@ -84,7 +80,7 @@ export default function Dashboard() {
       desc: "Trending repositories & libraries"
     },
     {
-      name: "Models Published Today",
+      name: "Models released",
       value: summary.model_count_today,
       href: "/models",
       color: "from-yellow-500/10 to-amber-500/10 border-yellow-200 text-yellow-800",
@@ -97,22 +93,20 @@ export default function Dashboard() {
       href: "/papers",
       color: "from-stone-500/10 to-orange-500/10 border-stone-200 text-stone-700",
       icon: Database,
-      desc: "All source-verified items tracked"
+      desc: "All dates and sources"
     }
   ];
 
   return (
     <div className="space-y-12">
-      {/* Alert if displaying offline mode */}
-      {error && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-amber-700 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4.5 w-4.5" />
-            <span>{error}</span>
-          </div>
+      <section className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EAE3DB] pb-5">
+        <div>
+          <p className="text-xs font-semibold text-[#8F4E29]">Latest publication date · {summary.reference_date ?? (demoMode ? "Demo" : "No data")} UTC</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight">Research overview</h2>
+          {origins && <p className="mt-1 text-xs text-stone-600">{origins.collected} collected · {origins.seed} sample items · {origins.unknown} untracked in catalogue</p>}
         </div>
-      )}
-
+        {!demoMode && <Link href="/ingestion" className="rounded-xl bg-[#9C502C] px-4 py-2 text-sm font-medium text-white">Manage sources</Link>}
+      </section>
       {/* Grid of Metric Cards */}
       <div className="grid grid-cols-1 gap-6 sm:gap-8 sm:grid-cols-2 lg:grid-cols-4">
         {metrics.map((metric) => (
@@ -184,8 +178,8 @@ export default function Dashboard() {
           <div>
             <div className="flex items-center justify-between mb-8">
               <div>
-                <h3 className="text-lg font-medium text-[#2C2924] tracking-tight">GitHub Trending</h3>
-                <p className="text-xs text-[#7C7267] font-normal mt-1 leading-normal">Repositories with high star activity</p>
+                <h3 className="text-lg font-medium text-[#2C2924] tracking-tight">GitHub projects</h3>
+                <p className="text-xs text-[#7C7267] font-normal mt-1 leading-normal">Star counts are shown when supplied by GitHub.</p>
               </div>
               <Link 
                 href="/projects" 
@@ -213,13 +207,13 @@ export default function Dashboard() {
                         <span className="text-[11px] text-[#7C7267] font-normal">{proj.language}</span>
                       )}
                       <span className="text-[10px] text-[#DFD8D0] font-bold">•</span>
-                      <span className="text-[11px] text-[#7C7267] font-normal">{(proj.stars / 1000).toFixed(1)}k stars</span>
+                      <span className="text-[11px] text-[#7C7267] font-normal">{proj.stars == null ? "Stars unavailable" : proj.stars.toLocaleString() + " stars"}</span>
                     </div>
                   </div>
-                  <div className="flex flex-col items-end">
+                  {proj.star_delta_7d != null && <div className="flex flex-col items-end">
                     <span className="text-xs font-semibold text-[#A75D34]">+{proj.star_delta_7d}</span>
                     <span className="text-[9px] text-[#8C8375] font-normal">past 7 days</span>
-                  </div>
+                  </div>}
                 </a>
               ))}
             </div>
@@ -237,11 +231,11 @@ export default function Dashboard() {
             <div>
               <h3 className="text-lg font-medium text-[#2C2924] tracking-tight">Latest Periodic Report</h3>
               <p className="text-sm text-[#7C7267] font-normal leading-relaxed mt-1 max-w-xl">
-                AI Research Daily is generated automatically with structured takeaways and origin citations.
+                Open the most recently generated edition, including reports refreshed after a backfill.
               </p>
               <div className="flex items-center gap-2 mt-2.5 text-[#8C8375] text-[10px]">
                 <Calendar className="h-3 w-3" />
-                <span>Updated Daily</span>
+                <span>UTC reporting periods</span>
               </div>
             </div>
           </div>

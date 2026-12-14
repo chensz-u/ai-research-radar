@@ -22,9 +22,26 @@ class Item(Base):
     language: Mapped[str] = mapped_column(String(20), nullable=False, default="en")
 
     source: Mapped["Source"] = relationship(back_populates="items")
+    provenance: Mapped[ItemProvenance | None] = relationship(
+        lazy="joined", cascade="all, delete-orphan"
+    )
     insight: Mapped["AiInsight | None"] = relationship(
         back_populates="item",
         cascade="all, delete-orphan",
         uselist=False,
     )
+
+    @property
+    def data_origin(self) -> str:
+        return self.provenance.origin if self.provenance else "unknown"
+
+
+class ItemProvenance(Base):
+    """Add provenance without altering legacy item rows or their stable IDs."""
+
+    __tablename__ = "item_provenance"
+
+    item_id: Mapped[str] = mapped_column(ForeignKey("items.id"), primary_key=True)
+    origin: Mapped[str] = mapped_column(String(12))
+    github_stars: Mapped[int | None]
 

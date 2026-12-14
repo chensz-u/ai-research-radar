@@ -17,6 +17,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
     if (pathname.startsWith("/projects")) return "GitHub Projects";
     if (pathname.startsWith("/models")) return "Model Releases";
     if (pathname.startsWith("/reports")) return "Research Reports";
+    if (pathname.startsWith("/ingestion")) return "Source ingestion";
     if (pathname.startsWith("/items")) return "Research Detail";
     return "AI Research Radar";
   };

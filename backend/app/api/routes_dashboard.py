@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.dates import as_utc
 from app.db.session import get_db
 from app.models.item import Item
 from app.models.report import Report
@@ -20,13 +21,13 @@ def dashboard_summary(db: Session = Depends(get_db)) -> dict:
     items = list(
         db.scalars(select(Item).options(joinedload(Item.source), joinedload(Item.insight))).unique()
     )
-    # Determine reference date based on latest item, defaulting to today to make tests/dev robust
-    dates = [item.published_at.date() for item in items if item.published_at is not None]
+    dates = [as_utc(item.published_at).date() for item in items if item.published_at is not None]
     reference_date = max(dates) if dates else datetime.now(timezone.utc).date()
+    origins = Counter(item.data_origin for item in items)
     counts_today = Counter(
         item.item_type
         for item in items
-        if item.published_at is not None and item.published_at.date() == reference_date
+        if item.published_at is not None and as_utc(item.published_at).date() == reference_date
     )
     tag_counts: Counter[str] = Counter()
     for item in items:
@@ -36,11 +37,16 @@ def dashboard_summary(db: Session = Depends(get_db)) -> dict:
     latest_report = db.scalars(select(Report).order_by(Report.created_at.desc())).first()
     projects = [item for item in items if item.item_type == "project"]
     projects.sort(
-        key=lambda item: item.insight.impact_score if item.insight and item.insight.impact_score else 0,
+        key=lambda item: (
+            item.provenance.github_stars if item.provenance and item.provenance.github_stars is not None else -1,
+            item.insight.impact_score if item.insight and item.insight.impact_score else 0,
+        ),
         reverse=True,
     )
 
     return {
+        "reference_date": reference_date.isoformat(),
+        "data_origins": {name: origins[name] for name in ("seed", "collected", "unknown")},
         "paper_count_today": counts_today["paper"],
         "project_count_today": counts_today["project"],
         "model_count_today": counts_today["model"],
@@ -55,14 +61,12 @@ def dashboard_summary(db: Session = Depends(get_db)) -> dict:
 
 
 def serialize_hot_project(item: Item) -> dict:
-    impact = item.insight.impact_score if item.insight and item.insight.impact_score else 0
-    maturity = item.insight.maturity_score if item.insight and item.insight.maturity_score else 0
     return {
         "id": item.id,
         "title": item.title,
         "url": item.url,
-        "stars": impact * 100,
-        "star_delta_7d": maturity,
+        "stars": item.provenance.github_stars if item.provenance else None,
+        "star_delta_7d": None,
         "language": item.language,
     }
 

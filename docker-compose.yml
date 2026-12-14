@@ -27,8 +27,9 @@ services:
       - .env.example
     environment:
       SEED_DIR: /data/seed
-      AUTO_SEED: "true"
-      ENABLE_SCHEDULER: "true"
+      AUTO_SEED: "${AUTO_SEED:-true}"
+      ENABLE_SCHEDULER: "${ENABLE_SCHEDULER:-false}"
+      DATABASE_URL: "${DATABASE_URL:-postgresql+psycopg://radar:radar@postgres:5432/ai_research_radar}"
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:

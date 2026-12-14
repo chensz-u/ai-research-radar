@@ -7,7 +7,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
-from app.services.seed_service import SeedImportResult, import_seed_directory
+from app.services.seed_service import SeedImportResult, import_seed_directory, recognize_legacy_seeds
 
 
 def default_seed_dir() -> Path:
@@ -32,10 +32,12 @@ def initialize_database(
     Base.metadata.create_all(engine)
     if auto_seed is None:
         auto_seed = should_auto_seed()
+    resolved_seed_dir = seed_dir or default_seed_dir()
     if not auto_seed:
+        with session_factory() as session:
+            recognize_legacy_seeds(session, resolved_seed_dir)
         return SeedImportResult()
 
-    resolved_seed_dir = seed_dir or default_seed_dir()
     if not resolved_seed_dir.exists():
         return SeedImportResult()
 

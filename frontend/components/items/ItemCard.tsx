@@ -39,6 +39,7 @@ export default function ItemCard({ item, onTagClick }: ItemCardProps) {
             <span className={`rounded border px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider ${getSourceStyle(item.source.name)}`}>
               {item.source.name}
             </span>
+            <span className="text-[10px] text-[#786451]">{item.data_origin === "collected" ? "Collected" : item.data_origin === "seed" ? "Sample" : "Untracked"}</span>
             {/* Published date */}
             {publishedDate && (
               <span className="flex items-center gap-1 text-[10px] text-[#8C8375] font-normal tracking-wide">

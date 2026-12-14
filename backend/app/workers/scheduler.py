@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 try:
     from apscheduler.schedulers.background import BackgroundScheduler
@@ -8,10 +8,7 @@ except ModuleNotFoundError:
     BackgroundScheduler = None
 
 from app.db.session import SessionLocal
-from app.services.arxiv_service import fetch_arxiv_papers
-from app.services.dedup_service import upsert_normalized_items
-from app.services.github_service import fetch_github_projects
-from app.services.hf_service import fetch_hf_models
+from app.services.ingestion_service import run_ingestion
 from app.services.report_service import generate_report
 
 
@@ -28,21 +25,21 @@ def create_scheduler(start: bool = True):
 
 def ingest_arxiv_job() -> None:
     with SessionLocal() as session:
-        upsert_normalized_items(session, fetch_arxiv_papers())
+        run_ingestion(session, ["arxiv"], trigger="scheduled")
 
 
 def ingest_github_job() -> None:
     with SessionLocal() as session:
-        upsert_normalized_items(session, fetch_github_projects())
+        run_ingestion(session, ["github"], trigger="scheduled")
 
 
 def ingest_huggingface_job() -> None:
     with SessionLocal() as session:
-        upsert_normalized_items(session, fetch_hf_models())
+        run_ingestion(session, ["huggingface"], trigger="scheduled")
 
 
 def generate_daily_report_job(target_date: date | None = None) -> None:
-    report_date = target_date or datetime.now(timezone.utc).date()
+    report_date = target_date or datetime.now(timezone.utc).date() - timedelta(days=1)
     with SessionLocal() as session:
         generate_report(
             session,

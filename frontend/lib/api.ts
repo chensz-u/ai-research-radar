@@ -5,70 +5,42 @@ import {
   mockModels, 
   mockReports 
 } from "./mock-data";
-import { ItemSummary, ReportSummary, ItemType } from "./types";
+import { ItemSummary, ItemType } from "./types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
-// Helper to wait a short time to simulate API latency
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// The demo catalogue is an explicit read-only mode. Never substitute it for a failed request.
+export const demoMode = process.env.NEXT_PUBLIC_RADAR_DEMO === "true";
 
-/**
- * Perform a GET request to the API with a fallback to mock data if it fails.
- */
-export async function apiGet<T>(
-  path: string, 
-  params?: Record<string, string | number | boolean | undefined>
-): Promise<T> {
-  // Construct URL with query parameters
-  const url = new URL(`${API_BASE_URL}${path}`);
-  if (params) {
-    Object.entries(params).forEach(([key, val]) => {
-      if (val !== undefined && val !== null) {
-        url.searchParams.append(key, String(val));
-      }
-    });
+async function request<T>(url: URL, init: RequestInit): Promise<T> {
+  const response = await fetch(url, {cache: "no-store", ...init});
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    const detail = typeof error?.detail === "string" ? error.detail : error?.detail?.message;
+    throw new Error(detail || "Request failed (HTTP " + response.status + ")");
   }
-
-  try {
-    const response = await fetch(url.toString(), { 
-      cache: "no-store",
-      headers: {
-        "Content-Type": "application/json",
-      }
-    });
-    if (!response.ok) {
-      throw new Error(`API request failed with status: ${response.status}`);
-    }
-    return (await response.json()) as T;
-  } catch (error) {
-    console.warn(`[API GET Failed] Path: ${path}. Falling back to mock data. Error:`, error);
-    await delay(300); // Simulate network latency for mock data
-    return getMockFallback<T>(path, params);
-  }
+  return response.json();
 }
 
-/**
- * Perform a POST request to the API.
- */
-export async function apiPost<T, U>(path: string, body?: U): Promise<T> {
-  const url = `${API_BASE_URL}${path}`;
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!response.ok) {
-      throw new Error(`API POST failed with status: ${response.status}`);
-    }
-    return (await response.json()) as T;
-  } catch (error) {
-    console.warn(`[API POST Failed] Path: ${path}. Falling back to mock response. Error:`, error);
-    await delay(500);
-    return getMockPostFallback<T>(path, body);
+export async function apiGet<T>(
+  path: string,
+  params?: Record<string, string | number | boolean | undefined>
+): Promise<T> {
+  if (demoMode) return getMockFallback<T>(path, params);
+  const url = new URL(API_BASE_URL + path);
+  for (const [key, value] of Object.entries(params ?? {})) {
+    if (value !== undefined) url.searchParams.set(key, String(value));
   }
+  return request<T>(url, {});
+}
+
+export async function apiPost<T, U = unknown>(path: string, body?: U): Promise<T> {
+  if (demoMode) throw new Error("Demo mode is read-only.");
+  return request<T>(new URL(API_BASE_URL + path), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 }
 
 /**
@@ -203,23 +175,4 @@ function getMockFallback<T>(
   }
 
   throw new Error(`Endpoint not mock-supported: ${path}`);
-}
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function getMockPostFallback<T>(path: string, body?: unknown): T {
-  if (path === "/api/reports/generate") {
-    // Simulate report generation
-    const newReport: ReportSummary = {
-      id: `report_${Date.now()}`,
-      report_type: "daily",
-      title: `AI Research Daily - ${new Date().toISOString().split("T")[0]}`,
-      period_start: new Date().toISOString().split("T")[0],
-      period_end: new Date().toISOString().split("T")[0],
-      markdown_content: `# AI Research Daily (Generated Mock)\n\nThis is a mock generated report based on active database entries.\n\n## Top Papers\n- **Vision Language Models Are Blind**: Proves that modern VLMs still fail on basic geometry.\n\n## Top Projects\n- **microsoft/autogen**: Highly active multi-agent orchestration framework.`,
-      item_ids: ["paper_001", "proj_001"],
-      created_at: new Date().toISOString(),
-    };
-    return newReport as unknown as T;
-  }
-  throw new Error(`POST Endpoint not mock-supported: ${path}`);
 }
