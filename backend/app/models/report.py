@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, JSON, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import Date, DateTime, ForeignKey, JSON, String, Text, select
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.db.base import Base
 
@@ -42,6 +42,28 @@ class Report(ReportContent, Base):
     def source_statuses(self) -> dict[str, str]:
         return self.tracking.source_statuses if self.tracking else {}
 
+    @property
+    def data_scope(self) -> str | None:
+        return self.tracking.data_scope if self.tracking else None
+
+
+class ReportScope(Base):
+    """An item's origin can change after publication, so record the filter per edition."""
+
+    __tablename__ = "report_scopes"
+
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), primary_key=True)
+    version: Mapped[int] = mapped_column(primary_key=True)
+    scope: Mapped[str] = mapped_column(String(12))
+
+
+def scope_at_version(report_id, version):
+    return column_property(
+        select(ReportScope.scope)
+        .where(ReportScope.report_id == report_id, ReportScope.version == version)
+        .scalar_subquery()
+    )
+
 
 class ReportTracking(Base):
     """One current coverage record per generated report, absent for legacy data."""
@@ -49,7 +71,8 @@ class ReportTracking(Base):
     __tablename__ = "report_tracking"
 
     report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), primary_key=True)
-    version: Mapped[int]
+    version: Mapped[int] = mapped_column()
+    data_scope: Mapped[str | None] = scope_at_version(report_id, version)
     status: Mapped[str] = mapped_column(String(20))
     source_statuses: Mapped[dict[str, str]] = mapped_column(JSON)
 
@@ -63,5 +86,6 @@ class ReportRevision(ReportContent, Base):
         "report_id", ForeignKey("reports.id"), primary_key=True
     )
     version: Mapped[int] = mapped_column(primary_key=True)
+    data_scope: Mapped[str | None] = scope_at_version(id, version)
     status: Mapped[str] = mapped_column(String(20))
     source_statuses: Mapped[dict[str, str]] = mapped_column(JSON)

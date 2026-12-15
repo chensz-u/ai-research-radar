@@ -1,9 +1,15 @@
+from datetime import date
+from pathlib import Path
+
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
 from app.models.source import Source
+from app.services.report_service import generate_report
+from app.services.seed_service import import_seed_directory
 from scripts.smoke_ingestion import run_smoke
 
 
@@ -66,3 +72,32 @@ def test_run_smoke_fetches_upserts_and_invokes_llm_provider():
     assert result.total_created == 1
     assert result.insight_previews == 1
     assert provider.calls == 1
+
+
+@pytest.mark.parametrize("seeded", [True, False])
+def test_first_smoke_import_revises_preview_without_advancing_source_checks(seeded):
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with sessionmaker(bind=engine)() as session:
+        if seeded:
+            import_seed_directory(session, Path(__file__).parents[2] / "data" / "seed")
+        day = date(2026, 7, 4 if seeded else 5)
+        report = generate_report(session, "daily", day, day)
+        assert bool(report.item_ids) == seeded
+        run_smoke(
+            session, ["arxiv"], 1, RecordingProvider(),
+            fetchers={"arxiv": lambda _: [{
+                "source_id": "source_arxiv", "item_type": "paper",
+                "title": "Later paper", "url": "https://example.org/paper",
+                "published_at": "2026-07-05T00:00:00Z",
+            }]},
+        )
+        assert report.version == 2
+        if seeded:
+            assert report.item_ids == []
+        else:
+            assert len(report.item_ids) == 1
+            assert "arXiv · Later paper" in report.markdown_content
+        assert report.data_scope == "collected"
+        assert set(report.source_statuses.values()) == {"pending"}
+    engine.dispose()

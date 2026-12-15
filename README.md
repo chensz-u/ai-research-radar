@@ -27,7 +27,7 @@ npm run dev
 ```
 
 1. 打开 [研究看板](http://localhost:3000)，分别浏览[论文](http://localhost:3000/papers)、[项目](http://localhost:3000/projects)和[模型](http://localhost:3000/models)。
-2. 进入[报告页](http://localhost:3000/reports)，选择示例日期 `2026-07-04`，点击 **Generate report**。对照报告中的来源状态和原文链接。首次运行只有示例数据，尚未完成的来源检查会显示为待检查。
+2. 进入[报告页](http://localhost:3000/reports)，选择示例日期 `2026-07-04`，点击 **Generate report**。首次采集前，报告标为 **Local preview**，来源检查显示为待检查。在 **Sources** 中可核对每条记录的出处和原文链接。
 3. 要查看接口返回的条目 ID，打开 [FastAPI 交互文档](http://127.0.0.1:8000/docs)，展开 `POST /api/reports/generate`，点击 **Try it out** 后提交以下请求。
 4. 查看响应中的 `item_ids` 和 `markdown_content`。报告末尾的 `Sources` 列出原始链接，也可以从[报告页](http://localhost:3000/reports)继续阅读。
 
@@ -39,7 +39,7 @@ npm run dev
 }
 ```
 
-看板标明条目是示例、采集所得还是出处未知。API 请求失败时页面会显示错误。单独展示前端时，可以显式启用[只读样例模式](frontend/README.md)。
+首次启动采集后，报告只选采集所得的条目，标为 **Collected items only**。即使所有来源都返回空结果，也不会用示例填满日报。可在 **Report version** 切回采集前的预览。看板仍保留示例并标明出处。单独展示前端时，可以启用[只读样例模式](frontend/README.md)。
 
 ## 从采集到报告
 
@@ -64,7 +64,13 @@ npm run dev
 python -m pytest -q tests/test_report_versions.py -k failed_source_retry
 ```
 
-独立的摘要预览脚本也会向数据库写入条目，但不会推进定时采集进度。在 `backend/` 下执行以下命令。
+同一天有示例和采集数据时，可以在 `backend/` 下离线复现筛选和重试。第一个用例模拟三个来源都返回空结果。第二个用例模拟 Hugging Face 超时后补回两条记录，其中一条沿用示例 ID。测试会核对当前版只有这两条，归档版仍保留原来的示例和出处。
+
+```sh
+python -m pytest -q tests/test_ingestion_pipeline.py -k "empty_collection or retry_filters"
+```
+
+独立的摘要预览脚本也会向数据库写入条目，首次写入后报告同样切换为仅使用采集数据。脚本不会推进定时采集进度。在 `backend/` 下执行以下命令。
 
 ```sh
 python -m scripts.smoke_ingestion --sources arxiv,github --max-results 2
@@ -94,7 +100,7 @@ docker compose ps
 
 [Compose 文件](docker-compose.yml)显式加载 [.env.example](.env.example) 作为后端环境，并单独设置种子目录与调度选项。要在容器里更换模型或连接配置，请使用本地 Compose 覆盖文件。
 
-升级旧库时，启动流程自动创建缺少的表，保留原有条目和报告 ID。部署使用一个 FastAPI 进程，避免多个调度器同时运行。仅使用真实采集数据时，请使用空库并设置 `AUTO_SEED=false`。详见[旧库处理与采集上限](backend/README.md)。
+升级旧库时，启动流程自动创建缺少的表，保留原有条目和报告 ID。部署使用一个 FastAPI 进程，避免多个调度器同时运行。若希望看板也只显示采集数据，请使用空库并设置 `AUTO_SEED=false`。详见[旧库处理与采集上限](backend/README.md)。
 
 ## 开发与验证
 

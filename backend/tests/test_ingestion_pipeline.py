@@ -259,6 +259,69 @@ def test_verified_source_replaces_seed_for_same_url_even_when_seed_is_newer(api,
     assert summary["hot_projects"][0]["star_delta_7d"] is None
 
 
+@pytest.fixture
+def preview_report(api, db_factory):
+    from app.services.seed_service import import_seed_directory
+
+    with db_factory() as db:
+        import_seed_directory(db, Path(__file__).parents[2] / "data" / "seed")
+        db.add(Item(
+            id="legacy", title="Unverified entry", source_id="source_github",
+            item_type="project", url="https://example.org/legacy",
+            published_at=datetime(2026, 7, 4, 23, tzinfo=timezone.utc),
+        ))
+        db.commit()
+    return api.post("/api/reports/generate", json={
+        "report_type": "daily", "period_start": "2026-07-04", "period_end": "2026-07-04",
+    }).json()
+
+
+def test_empty_collection_does_not_publish_sample_items_as_ready(api, preview_report, monkeypatch):
+    from app.services import ingestion_service
+
+    monkeypatch.setattr(ingestion_service, "fetch_source", lambda *_: [])
+    run = api.post("/api/ingestion/run", json={}).json()["runs"][0]
+    assert run["status"] == "success"
+    current = api.get(f"/api/reports/{preview_report['id']}").json()
+    assert current["status"] == "empty"
+    assert current["item_ids"] == [] and "https://" not in current["markdown_content"]
+    assert current["data_scope"] == "collected"
+    assert "Collected items only" in current["markdown_content"]
+
+
+def test_retry_filters_before_top_ten_and_preserves_preview_origins(api, preview_report, monkeypatch):
+    from app.services import ingestion_service
+
+    def fetch(source, since):
+        if not recovered:
+            raise httpx.ReadTimeout("offline")
+        return [
+            {**row(source), "url": "https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct"},
+            row(source, "2026-07-04T00:00:00Z", "new"),
+        ]
+
+    recovered = False
+    monkeypatch.setattr(ingestion_service, "fetch_source", fetch)
+    run = api.post("/api/ingestion/run", json={"sources": ["huggingface"]}).json()["runs"][0]
+    path = f"/api/reports/{preview_report['id']}"
+    failed = api.get(path).json()
+    assert failed["status"] == "failed" and failed["item_ids"] == []
+    recovered = True
+    retry = api.post(f"/api/ingestion/runs/{run['id']}/retry").json()["runs"][0]
+    assert retry["status"] == "success"
+    current = api.get(path).json()
+    assert current["data_scope"] == "collected"
+    assert len(current["item_ids"]) == 2 and current["item_ids"][0] == "model_001"
+    assert "example.org/huggingface/new" in current["markdown_content"]
+    assert "Unverified entry" not in current["markdown_content"]
+    assert preview_report["data_scope"] == "preview"
+    assert "model_001" in preview_report["item_ids"]
+    assert "Local preview" in preview_report["markdown_content"]
+    assert "[seed]" in preview_report["markdown_content"]
+    assert "[unknown]" in preview_report["markdown_content"]
+    assert api.get(path + "/versions").json() == [current, failed, preview_report]
+
+
 def test_legacy_seed_recognition_requires_more_than_an_id_prefix(api, db_factory):
     from app.models.source import Source
 

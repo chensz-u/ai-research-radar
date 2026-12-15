@@ -67,6 +67,7 @@ def serialize_report(report: Report | ReportRevision) -> dict:
         "version": report.version,
         "status": report.status,
         "source_statuses": report.source_statuses,
+        "data_scope": report.data_scope,
         "report_type": report.report_type,
         "title": report.title,
         "period_start": iso_date(report.period_start),

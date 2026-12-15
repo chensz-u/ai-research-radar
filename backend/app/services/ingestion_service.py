@@ -118,6 +118,16 @@ def ingestion_status(db: Session) -> dict:
     return {"sources": sources, "runs": [_run_summary(r) for r in db.scalars(recent)]}
 
 
+def ensure_source(db: Session, source: str) -> Source:
+    provider = db.get(Source, "source_" + source)
+    if provider is None:
+        name, kind, url = SOURCES[source]
+        provider = Source(id="source_" + source, name=name, type=kind, url=url)
+        db.add(provider)
+        db.flush()
+    return provider
+
+
 def _collect(
     db: Session,
     run_id: str,
@@ -129,12 +139,7 @@ def _collect(
     if any(row["source_id"] != "source_" + source for row in rows):
         raise ValueError("unexpected source in response")
     attempt = db.get(SourceAttempt, (run_id, source))
-    provider = db.get(Source, "source_" + source)
-    if provider is None:
-        name, kind, url = SOURCES[source]
-        provider = Source(id="source_" + source, name=name, type=kind, url=url)
-        db.add(provider)
-        db.flush()
+    provider = ensure_source(db, source)
 
     result = upsert_normalized_items(db, rows, commit=False)
     attempt.created = result.created

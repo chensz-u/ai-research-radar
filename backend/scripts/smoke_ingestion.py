@@ -13,8 +13,10 @@ from app.services.arxiv_service import fetch_arxiv_papers
 from app.services.dedup_service import upsert_normalized_items
 from app.services.github_service import fetch_github_projects
 from app.services.hf_service import fetch_hf_models
+from app.services.ingestion_service import ensure_source
 from app.services.insight_service import SYSTEM_PROMPT
 from app.services.llm_provider import LLMProvider, get_llm_provider
+from app.services.report_service import refresh_affected_reports
 
 
 Fetcher = Callable[[int], list[dict]]
@@ -75,7 +77,11 @@ def run_smoke(
         if rows:
             provider.generate_json(SYSTEM_PROMPT, build_preview_prompt(rows[0]))
             insight_previews += 1
-        upsert_result = upsert_normalized_items(session, rows)
+            ensure_source(session, source)
+        upsert_result = upsert_normalized_items(session, rows, commit=False)
+        if upsert_result.created or upsert_result.updated:
+            refresh_affected_reports(session, upsert_result.changed_dates)
+        session.commit()
         source_results.append(
             SourceSmokeResult(
                 source=source,

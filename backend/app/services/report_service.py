@@ -6,11 +6,13 @@ from typing import Literal
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.item import Item
-from app.models.report import Report, ReportRevision, ReportTracking
+from app.models.ingestion import IngestionRun
+from app.models.item import Item, ItemProvenance
+from app.models.report import Report, ReportRevision, ReportScope, ReportTracking
 
 
 ReportType = Literal["daily", "weekly", "topic"]
+DataScope = Literal["preview", "collected"]
 COVERAGE_NOTES = {
     "pending": "No items in this UTC period yet. Some sources are still pending.",
     "failed": "No items in this UTC period. At least one source failed.",
@@ -28,8 +30,15 @@ def build_report_id(report_type: str, period_start: date, period_end: date) -> s
     )
 
 
+def current_data_scope(session: Session) -> DataScope:
+    # Failed and empty runs still count. The standalone preview CLI writes items without a run.
+    has_run = select(IngestionRun.id).exists()
+    has_collected = select(ItemProvenance.item_id).where(ItemProvenance.origin == "collected").exists()
+    return "collected" if session.scalar(select(or_(has_run, has_collected))) else "preview"
+
+
 def select_report_items(
-    session: Session, period_start: date, period_end: date
+    session: Session, period_start: date, period_end: date, scope: DataScope
 ) -> list[Item]:
     # All source timestamps are normalized to UTC at ingestion, including on SQLite.
     start = datetime.combine(period_start, time.min, tzinfo=timezone.utc)
@@ -38,9 +47,10 @@ def select_report_items(
         select(Item)
         .options(joinedload(Item.source), joinedload(Item.insight))
         .where(Item.published_at.between(start, end))
-        .order_by(Item.published_at.desc(), Item.id)
-        .limit(10)
     )
+    if scope == "collected":
+        statement = statement.where(Item.provenance.has(ItemProvenance.origin == "collected"))
+    statement = statement.order_by(Item.published_at.desc(), Item.id).limit(10)
     return list(session.scalars(statement).unique())
 
 
@@ -58,18 +68,19 @@ def _render(
     start: date,
     end: date,
     sources: dict[str, str],
+    scope: DataScope,
 ) -> Report:
     report_id = build_report_id(report_type, start, end)
     report = session.scalar(
         select(Report).where(Report.id == report_id).with_for_update(of=Report)
     )
-    items = select_report_items(session, start, end)
+    items = select_report_items(session, start, end, scope)
     item_ids = [item.id for item in items]
     status = coverage_status(sources, bool(items))
     title = f"AI Research {report_type.title()} - {start}"
     if end != start:
         title += f" to {end}"
-    markdown = build_markdown_report(title, items, status, sources)
+    markdown = build_markdown_report(title, items, status, sources, scope)
     if report is None:
         report = Report(
             id=report_id, report_type=report_type, period_start=start, period_end=end
@@ -82,6 +93,7 @@ def _render(
             and report.markdown_content == markdown
             and report.status == status
             and report.source_statuses == sources
+            and report.data_scope == scope
         ):
             return report
         # Preserve the exact historical output, not a reconstruction from today's items.
@@ -112,6 +124,8 @@ def _render(
     report.tracking.status = status
     report.tracking.source_statuses = sources
     session.flush()
+    session.add(ReportScope(report_id=report.id, version=version, scope=scope))
+    session.flush()
     return report
 
 
@@ -131,6 +145,7 @@ def generate_report(
         period_start,
         period_end,
         get_source_statuses(session, period_end),
+        current_data_scope(session),
     )
     session.commit()
     session.refresh(report)
@@ -141,8 +156,15 @@ def refresh_affected_reports(session: Session, changed_dates: set[date]) -> None
     """Refresh existing managed reports atomically with the caller's source transaction."""
     from app.services.ingestion_service import get_source_statuses, source_coverage
 
-    # A successful retry can resolve missing coverage even without adding an item.
-    candidates = ReportTracking.status.in_(("pending", "failed", "partial"))
+    # A first run replaces previews even when it finds no rows or covers another day.
+    scope = current_data_scope(session)
+    candidates = or_(
+        ReportTracking.status.in_(("pending", "failed", "partial")),
+        and_(
+            ReportTracking.report_id.is_not(None),
+            ReportTracking.data_scope.is_distinct_from(scope),
+        ),
+    )
     if changed_dates:
         candidates = or_(
             candidates,
@@ -158,6 +180,7 @@ def refresh_affected_reports(session: Session, changed_dates: set[date]) -> None
             Report.period_start,
             Report.period_end,
             ReportTracking.source_statuses,
+            ReportTracking.data_scope,
         )
         .outerjoin(ReportTracking)
         .where(candidates)
@@ -166,18 +189,16 @@ def refresh_affected_reports(session: Session, changed_dates: set[date]) -> None
     if not periods:
         return
     coverage = source_coverage(session)
-    for key, kind, start, end, previous in periods:
+    for key, kind, start, end, previous, previous_scope in periods:
         if key != build_report_id(kind, start, end):
             # Imported examples and manually named historical exports stay intact.
             continue
         overlaps = any(start <= day <= end for day in changed_dates)
-        if not overlaps and (
-            previous is None or all(v == "success" for v in previous.values())
-        ):
+        if not overlaps and previous is None:
             continue
         sources = get_source_statuses(session, end, coverage)
-        if overlaps or previous != sources:
-            _render(session, kind, start, end, sources)
+        if overlaps or previous != sources or previous_scope != scope:
+            _render(session, kind, start, end, sources, scope)
 
 
 def report_versions(session: Session, report: Report) -> list[Report | ReportRevision]:
@@ -194,11 +215,15 @@ def build_markdown_report(
     items: list[Item],
     status: str,
     sources: dict[str, str],
+    scope: DataScope,
 ) -> str:
     lines = [
         f"# {title}",
         "",
         "## Executive Summary",
+        "",
+        "Collected items only." if scope == "collected" else
+        "Local preview. Sources may include sample items and entries of unknown origin.",
         "",
         COVERAGE_NOTES[status],
         "",
@@ -220,7 +245,7 @@ def build_markdown_report(
             "",
             "## Sources",
             "",
-            *[f"- {item.source.name} · {item.title}: {item.url}" for item in items],
+            *[f"- [{item.data_origin}] {item.source.name} · {item.title}: {item.url}" for item in items],
             "",
         ]
     )

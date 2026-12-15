@@ -67,6 +67,7 @@ export interface ReportSummary {
   version: number;
   status: "ready" | "empty" | "pending" | "partial" | "failed" | "legacy";
   source_statuses: Record<string, "success" | "failed" | "pending">;
+  data_scope: "preview" | "collected" | null;
   report_type: "daily" | "weekly" | "topic";
   title: string;
   period_start: string;
@@ -80,6 +81,14 @@ export interface ReportSummary {
 ## Report dates, coverage and revisions
 
 `POST /api/reports/generate` accepts a report type and an inclusive UTC date range. A reversed range returns HTTP 422. The service selects up to ten items by publication time, newest first, with ascending item ID as the tie-breaker. Items with unknown publication times or dates outside the period are excluded, including on days with no matches.
+
+The server applies `data_scope` before selecting the top ten. Read this field from the selected edition. An item can keep its ID when collection replaces a sample at the same URL.
+
+| `data_scope` | Eligible items |
+| --- | --- |
+| `preview` | Local samples and items of unknown origin before the first run or standalone import |
+| `collected` | Only items with `data_origin: "collected"`, even after an empty or failed run |
+| `null` | Scope was not recorded for this edition, including imported sample reports |
 
 The `source_statuses` keys are `arxiv`, `github` and `huggingface`. A source counts as successful for a period once a check that started after the final UTC day has succeeded. This records collection progress. It cannot establish that a provider returned its entire historical catalog.
 
@@ -169,6 +178,7 @@ The [ingestion API](api.md#5-ingestion) exposes checkpoint timestamps, batch out
   "version": 1,
   "status": "legacy",
   "source_statuses": {},
+  "data_scope": null,
   "report_type": "daily",
   "title": "AI Research Daily - 2026-07-04",
   "period_start": "2026-07-04",

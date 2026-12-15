@@ -143,6 +143,7 @@ Retrieve list of reports (daily, weekly, topic).
       "version": 1,
       "status": "legacy",
       "source_statuses": {},
+      "data_scope": null,
       "report_type": "daily",
       "title": "AI Research Daily - 2026-07-04",
       "period_start": "2026-07-04",
@@ -188,11 +189,13 @@ Retrieve details of a specific report.
 
 ### GET `/api/reports/{report_id}/versions`
 
-Returns all snapshots as a JSON array, newest first, including the current version. An unknown ID returns HTTP 404. See [report dates, coverage and revisions](frontend-contract.md#report-dates-coverage-and-revisions) for `version`, `status` and `source_statuses`.
+Returns all snapshots as a JSON array, newest first, including the current version. An unknown ID returns HTTP 404. See [report dates, coverage and revisions](frontend-contract.md#report-dates-coverage-and-revisions) for `version`, `data_scope`, `status` and `source_statuses`.
 
 ### POST `/api/reports/generate`
 
 Generate a report over an inclusive UTC interval. A reversed interval returns HTTP 422. Only items published in the requested period are included. Repeating an unchanged request preserves the existing ID and version.
+
+Before collection, a `preview` can include sample items and older items of unknown origin. Once a run starts or the standalone script stores a collected item, new reports use the `collected` scope. Empty results stay empty. Each version keeps its own scope, including when a collected item replaces a sample at the same URL.
 
 - **Request Body:**
   ```json

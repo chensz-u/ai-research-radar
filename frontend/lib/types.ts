@@ -55,6 +55,7 @@ export interface DashboardSummary {
 
 export interface ReportSummary {
   version?: number;
+  data_scope?: "preview" | "collected" | null;
   status?: "legacy" | "ready" | "partial" | "pending" | "empty" | "failed";
   source_statuses?: Record<string, "success" | "failed" | "pending">;
   id: string;

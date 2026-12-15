@@ -7,6 +7,7 @@ import { apiGet, apiPost, demoMode } from "@/lib/api";
 import type { ReportSummary } from "@/lib/types";
 
 const sourceNames: Record<string, string> = { github: "GitHub", arxiv: "arXiv", huggingface: "Hugging Face" };
+const scopeLabels = { preview: "Local preview", collected: "Collected items only" };
 const coverage = {
   legacy: ["Legacy", "This edition predates source tracking or comes from the sample catalogue."],
   pending: ["Pending", "No items in this period yet. Some sources have not finished checking it."],
@@ -134,6 +135,7 @@ export default function ReportsPage() {
           className="block w-full rounded-xl border border-[#EAE3DB] bg-white px-4 py-3 text-left hover:border-[#B77552] aria-[current=page]:border-[#B77552] aria-[current=page]:bg-[#FCF1E8]">
           <span className="flex items-center gap-1 text-xs font-semibold"><FileText className="h-4 w-4"/> {report.period_start}</span>
           <span className="mt-2 block text-xs capitalize text-stone-600">{report.report_type} · v{report.version ?? 1} · {report.item_ids.length} items</span>
+          <span className="mt-1 block text-xs text-stone-500">{report.data_scope ? scopeLabels[report.data_scope] : "Scope unrecorded"}</span>
         </button>)}
       </nav>
       {selected && current && <article className="min-w-0 rounded-2xl border border-[#EAE3DB] bg-white p-5 shadow-sm sm:p-7">
@@ -152,10 +154,15 @@ export default function ReportsPage() {
         <div data-testid="report-coverage" className="mb-6 space-y-2 rounded-xl bg-[#FAF7F2] p-4 text-xs leading-5 text-stone-700">
           <div className="flex flex-wrap items-center gap-3">
             <strong className={state === "ready" ? "text-emerald-800" : "text-[#93421c]"}>{label}</strong>
+            <span className="rounded-md bg-white px-2 py-0.5 font-medium ring-1 ring-stone-200">
+              {selected.data_scope ? scopeLabels[selected.data_scope] : "Scope unrecorded"}
+            </span>
             <span>{selected.item_ids.length} items</span>
             <span>{selected.period_start} – {selected.period_end} UTC</span>
           </div>
-          <p>{detail}</p>
+          <p>{selected.data_scope === "preview"
+            ? "This edition predates the first collection run. Check Sources for sample items and entries of unknown origin."
+            : detail}</p>
           <div className="flex flex-wrap items-center gap-2">
             {Object.entries(selected.source_statuses ?? {}).map(([key,value])=>
               <span key={key} className="rounded-lg border border-stone-200 bg-white px-2 py-0.5">{sourceNames[key] ?? key} {value}</span>)}
